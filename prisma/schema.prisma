@@ -1,0 +1,260 @@
+// ============================================================
+// KREDENS - Tata Kelola Kredensial Tenaga Medis dan Tenaga
+// Kesehatan Kabupaten Kutai Kartanegara
+// Schema: SQLite (sandbox preview). For Neon PostgreSQL use
+// prisma/schema.postgres.prisma (same models, provider changed).
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  nama         String
+  role         String // ASESI | ASESOR | OPERATOR_KREDENSIAL | KETUA_TIM_KREDENSIAL | MITRA_BESTARI | PIMPINAN_FASYANKES | KEPALA_DINAS_KESEHATAN | SUPERADMIN
+  nip          String?
+  jabatan      String?
+  instansi     String?
+  telepon      String?
+  isActive     Boolean  @default(true)
+  // AKTIF | PENDING (menunggu verifikasi operator) | DITOLAK
+  statusAkun   String   @default("AKTIF")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  asesiProfile AsesiProfile?
+  pengajuan    Pengajuan[]
+  penugasan    AsesorDitetapkan[]
+}
+
+// Tiga asesor yang ditetapkan operator untuk menilai sebuah pengajuan
+model AsesorDitetapkan {
+  id             String   @id @default(cuid())
+  pengajuan      Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId    String
+  asesor         User     @relation(fields: [asesorId], references: [id], onDelete: Cascade)
+  asesorId       String
+  ditetapkanOleh String?
+  createdAt      DateTime @default(now())
+
+  @@unique([pengajuanId, asesorId])
+}
+
+// ============ TEMPLATE KEWENANGAN KLINIS PER PROFESI ============
+// Daftar acuan kewenangan klinis tiap profesi (Dokter, Dokter Gigi,
+// Perawat, Bidan, dst). Diisi superadmin lewat unggah massal Excel/CSV.
+// Asesi melihat/mengusulkan kewenangan sesuai profesi masing-masing.
+model TemplateKewenangan {
+  id        String   @id @default(cuid())
+  profesi   String // "Dokter" | "Dokter Gigi" | "Perawat" | "Bidan" | profesi lain
+  kode      String
+  uraian    String
+  tingkatan String?
+  urutan    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([profesi, kode])
+  @@index([profesi])
+}
+
+// ============ BIODATA ASESI (sheet: RIWAYAT HIDUP) ============
+model AsesiProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // I. DATA PRIBADI
+  namaLengkapGelar  String?
+  tempatLahir       String?
+  tanggalLahir      String?
+  nip               String?
+  nik               String?
+  jenisProfesi      String?
+  levelKompetensi   String?
+  jenisKelamin      String?
+  alamat            String?
+  telepon           String?
+  email             String?
+  statusKepegawaian String?
+  jenjangJabatan    String?
+  tempatBekerja     String?
+
+  pendidikan RiwayatPendidikan[]
+  pengalaman PengalamanKerja[]
+  pelatihan  PelatihanKompetensi[]
+}
+
+model RiwayatPendidikan {
+  id            String       @id @default(cuid())
+  asesi         AsesiProfile @relation(fields: [asesiId], references: [id], onDelete: Cascade)
+  asesiId       String
+  jenjang       String
+  namaInstitusi String
+  tahun         String?
+  nomorIjazah   String?
+  urutan        Int          @default(0)
+}
+
+model PengalamanKerja {
+  id             String       @id @default(cuid())
+  asesi          AsesiProfile @relation(fields: [asesiId], references: [id], onDelete: Cascade)
+  asesiId        String
+  tempatKerja    String
+  jabatan        String
+  periodeMulai   String?
+  periodeSelesai String?
+  masihBekerja   Boolean      @default(false)
+  urutan         Int          @default(0)
+}
+
+model PelatihanKompetensi {
+  id              String       @id @default(cuid())
+  asesi           AsesiProfile @relation(fields: [asesiId], references: [id], onDelete: Cascade)
+  asesiId         String
+  namaKegiatan    String
+  penyelenggara   String?
+  tahun           String?
+  jumlahJp        String?
+  nomorSertifikat String?
+  urutan          Int          @default(0)
+}
+
+// ============ PENGAJUAN KREDENSIAL ============
+model Pengajuan {
+  id     String @id @default(cuid())
+  kode   String @unique
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // DRAFT | DIAJUKAN | VERIFIKASI | PENILAIAN_TIM | REKOMENDASI_TIM | KETETAPAN_KADIS | SURAT_PENUGASAN | SELESAI
+  status      String  @default("DRAFT")
+  // KREDENSIAL | REKREDENSIAL
+  jenis       String  @default("KREDENSIAL")
+  fasyankes   String?
+  submittedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  formulir         FormulirKredensial?
+  kewenangan       KewenanganKlinis[]
+  rekomendasiTim   RekomendasiTim?
+  rekomendasiKadis RekomendasiKadis?
+  spk              SuratPenugasanKlinis?
+  jadwal           JadwalKredensial[]
+  riwayat          RiwayatStatus[]
+  asesorDitetapkan AsesorDitetapkan[]
+}
+
+// sheet: FORMULIR
+model FormulirKredensial {
+  id                     String   @id @default(cuid())
+  pengajuan              Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId            String   @unique
+  pernyataan             Boolean  @default(false)
+  strNomor               String?
+  strBerlaku             String?
+  sipNomor               String?
+  sipBerlaku             String?
+  suratPermohonanNomor   String?
+  suratPermohonanTanggal String?
+  // Sertifikasi
+  ptNomor                String?
+  ptTanggal              String?
+  kolegiumNomor          String?
+  kolegiumTanggal        String?
+  ujiKompetensiNomor     String?
+  ujiKompetensiTanggal   String?
+}
+
+// sheet: RINCIAN KEWENANGAN KLINIS
+model KewenanganKlinis {
+  id                 String   @id @default(cuid())
+  pengajuan          Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId        String
+  urutan             Int      @default(0)
+  kodeRef            String? // kode dari daftar Kewenangan Klinis Dinkes Kukar
+  namaKewenangan     String // daftar diagnosa / keterampilan
+  kodeDiminta        String // 1=Kompeten sepenuhnya, 2=Perlu supervisi, 3=Di luar kompetensi, 4=Fasilitas tidak tersedia
+  kodeRekomendasi    String? // 1=Disetujui penuh, 2=Disetujui dg supervisi, 3=Tidak disetujui (kompetensi), 4=Tidak disetujui (fasilitas)
+  catatanRekomendasi String?
+}
+
+// sheet: REKOMENDASI TIM (read-only utk asesi)
+model RekomendasiTim {
+  id                     String   @id @default(cuid())
+  pengajuan              Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId            String   @unique
+  kesimpulan             String // DIREKOMENDASIKAN | DIREKOMENDASIKAN_DENGAN_CATATAN | TIDAK_DIREKOMENDASIKAN | DILANJUTKAN | DITAMBAH | DIKURANGI | DIBEKUKAN | DIUBAH | DIAKHIRI
+  tanggal                String?
+  catatan                String?
+  simpulan               String?
+  ketuaNama              String?
+  anggotaNama            String?
+  penetapanNomor         String?
+  penetapanTanggal       String?
+  penetapanBerlakuSampai String?
+}
+
+// sheet: REKOMENDASI KADIS + LAMPIRAN REKOM KADIS (read-only utk asesi)
+model RekomendasiKadis {
+  id                     String   @id @default(cuid())
+  pengajuan              Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId            String   @unique
+  nomorSurat             String?
+  tanggalSurat           String?
+  sifat                  String   @default("Biasa")
+  lampiran               String   @default("1 (satu) Berkas")
+  hal                    String   @default("Rekomendasi Penetapan Kewenangan Klinis")
+  refSuratNomor          String? // surat permohonan dari UPTD
+  refSuratTanggal        String?
+  tujuanUptd             String?
+  tempat                 String?
+  ketetapanNomor         String?
+  ketetapanTanggal       String?
+  ketetapanBerlakuSampai String?
+  catatan                String?
+}
+
+// sheet: SURAT PENUGASAN KLINIS (read-only utk asesi)
+model SuratPenugasanKlinis {
+  id                String   @id @default(cuid())
+  pengajuan         Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId       String   @unique
+  nomorSpk          String?
+  tanggalSpk        String?
+  uptd              String?
+  nomorSkKewenangan String?
+  berlakuSampai     String?
+  kepalaUptd        String?
+}
+
+model JadwalKredensial {
+  id          String    @id @default(cuid())
+  pengajuan   Pengajuan? @relation(fields: [pengajuanId], references: [id])
+  pengajuanId String?
+  tanggal     String
+  waktu       String?
+  tempat      String?
+  tahap       String // TELAAH_BERKAS | ASESMEN | PENILAIAN_LAPANGAN | REKOMENDASI | KETETAPAN
+  keterangan  String?
+  status      String    @default("TERJADWAL") // TERJADWAL | SELESAI | DIBATALKAN
+  createdAt   DateTime  @default(now())
+}
+
+model RiwayatStatus {
+  id          String   @id @default(cuid())
+  pengajuan   Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId String
+  status      String
+  keterangan  String?
+  oleh        String?
+  createdAt   DateTime @default(now())
+}
