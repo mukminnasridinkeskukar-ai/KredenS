@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { requirePageRole } from '@/lib/role-guard'
 import { db } from '@/lib/db'
+import { ambilWewenangPimpinan, pimpinanBolehAkses } from '@/lib/wewenang'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LogbookVerifikasi } from '@/components/kredens/logbook-verifikasi'
@@ -17,10 +18,7 @@ export default async function LogbookDetailPage({
   const user = await requirePageRole(['PIMPINAN_FASYANKES'])
   const { id } = await params
 
-  const pimpinan = await db.user.findUnique({
-    where: { id: user.id },
-    select: { instansi: true },
-  })
+  const pimpinan = await ambilWewenangPimpinan(user.id)
 
   const logbook = await db.logbookBulanan.findUnique({
     where: { id },
@@ -29,7 +27,13 @@ export default async function LogbookDetailPage({
         select: {
           kode: true,
           fasyankes: true,
-          user: { select: { nama: true, jabatan: true } },
+          user: {
+            select: {
+              nama: true,
+              jabatan: true,
+              asesiProfile: { select: { tempatKerjaId: true } },
+            },
+          },
           kewenangan: { orderBy: { urutan: 'asc' } },
         },
       },
@@ -38,9 +42,11 @@ export default async function LogbookDetailPage({
   })
   if (!logbook) notFound()
 
-  // Kewenangan pimpinan: instansi harus cocok dengan fasyankes asesi
-  const instansi = pimpinan?.instansi?.trim()
-  if (instansi && logbook.pengajuan.fasyankes?.trim() !== instansi) notFound()
+  // Kewenangan pimpinan: tempat kerja = tempat kerja asesi
+  // (utama via TempatKerja, fallback pencocokan nama untuk data lama).
+  if (!pimpinanBolehAkses(pimpinan, logbook.pengajuan.user.asesiProfile?.tempatKerjaId ?? null, logbook.pengajuan.fasyankes).ok) {
+    notFound()
+  }
 
   const p = logbook.pengajuan
   const kewenanganById = new Map(p.kewenangan.map((k) => [k.id, k]))

@@ -218,6 +218,33 @@ export const DDL_POSTGRES: string[] = [
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "LogbookEntri_pkey" PRIMARY KEY ("id")
 )`,
+  `CREATE TABLE "TempatKerja" (
+    "id" TEXT NOT NULL,
+    "nama" TEXT NOT NULL,
+    "alamat" TEXT,
+    "aktif" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "TempatKerja_pkey" PRIMARY KEY ("id")
+)`,
+  `CREATE TABLE "DokumenPengajuan" (
+    "id" TEXT NOT NULL,
+    "pengajuanId" TEXT NOT NULL,
+    "jenis" TEXT NOT NULL,
+    "namaFile" TEXT NOT NULL,
+    "tipeFile" TEXT NOT NULL,
+    "ukuran" INTEGER NOT NULL,
+    "data" BYTEA NOT NULL,
+    "diunggahOleh" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "DokumenPengajuan_pkey" PRIMARY KEY ("id")
+)`,
+  `CREATE UNIQUE INDEX "TempatKerja_nama_key" ON "TempatKerja"("nama")`,
+  `CREATE UNIQUE INDEX "DokumenPengajuan_pengajuanId_jenis_key" ON "DokumenPengajuan"("pengajuanId", "jenis")`,
+  `CREATE INDEX "DokumenPengajuan_pengajuanId_idx" ON "DokumenPengajuan"("pengajuanId")`,
+  `ALTER TABLE "User" ADD COLUMN "tempatKerjaId" TEXT`,
+  `ALTER TABLE "AsesiProfile" ADD COLUMN "tempatKerjaId" TEXT`,
   `CREATE UNIQUE INDEX "User_email_key" ON "User"("email")`,
   `CREATE UNIQUE INDEX "AsesiProfile_userId_key" ON "AsesiProfile"("userId")`,
   `CREATE UNIQUE INDEX "Pengajuan_kode_key" ON "Pengajuan"("kode")`,
@@ -248,5 +275,8 @@ export const DDL_POSTGRES: string[] = [
   `ALTER TABLE "PenugasanAsesor" ADD CONSTRAINT "PenugasanAsesor_pengajuanId_fkey" FOREIGN KEY ("pengajuanId") REFERENCES "Pengajuan"("id") ON DELETE CASCADE ON UPDATE CASCADE`,
   `ALTER TABLE "PenugasanAsesor" ADD CONSTRAINT "PenugasanAsesor_asesorId_fkey" FOREIGN KEY ("asesorId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE`,
   `ALTER TABLE "LogbookBulanan" ADD CONSTRAINT "LogbookBulanan_pengajuanId_fkey" FOREIGN KEY ("pengajuanId") REFERENCES "Pengajuan"("id") ON DELETE CASCADE ON UPDATE CASCADE`,
-  `ALTER TABLE "LogbookEntri" ADD CONSTRAINT "LogbookEntri_logbookId_fkey" FOREIGN KEY ("logbookId") REFERENCES "LogbookBulanan"("id") ON DELETE CASCADE ON UPDATE CASCADE`
+  `ALTER TABLE "LogbookEntri" ADD CONSTRAINT "LogbookEntri_logbookId_fkey" FOREIGN KEY ("logbookId") REFERENCES "LogbookBulanan"("id") ON DELETE CASCADE ON UPDATE CASCADE`,
+  `ALTER TABLE "User" ADD CONSTRAINT "User_tempatKerjaId_fkey" FOREIGN KEY ("tempatKerjaId") REFERENCES "TempatKerja"("id") ON DELETE SET NULL ON UPDATE CASCADE`,
+  `ALTER TABLE "AsesiProfile" ADD CONSTRAINT "AsesiProfile_tempatKerjaId_fkey" FOREIGN KEY ("tempatKerjaId") REFERENCES "TempatKerja"("id") ON DELETE SET NULL ON UPDATE CASCADE`,
+  `ALTER TABLE "DokumenPengajuan" ADD CONSTRAINT "DokumenPengajuan_pengajuanId_fkey" FOREIGN KEY ("pengajuanId") REFERENCES "Pengajuan"("id") ON DELETE CASCADE ON UPDATE CASCADE`
 ]

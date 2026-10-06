@@ -324,6 +324,10 @@ export async function seedDemo(): Promise<{ akun: number; pengajuanBaru: string[
   // Bulan berjalan: menunggu verifikasi (muncul di antrean pimpinan).
   await seedLogbookDemo()
 
+  // ---- Master data tempat kerja + koneksi asesi/pimpinan ----
+  const tk = await migrasiTempatKerja()
+  if (tk.terhubung > 0) console.log(`[seed] Tempat kerja: ${tk.dibuat} entri demo, ${tk.terhubung} akun/profil terhubung`)
+
   return { akun: USERS.length + 1, pengajuanBaru }
 }
 
@@ -498,4 +502,68 @@ export async function seedLogbookDemo(): Promise<{ dibuat: boolean }> {
   })
 
   return { dibuat: true }
+}
+
+// ============ TEMPAT KERJA / FASYANKES ============
+// Master data fasyankes demo + migrasi data lama: setiap nilai
+// tempatBekerja (profil asesi) dan instansi (akun pimpinan fasyankes)
+// yang belum terhubung dijadikan entri TempatKerja lalu dihubungkan via
+// tempatKerjaId. Idempoten — aman dijalankan berulang.
+export async function migrasiTempatKerja(): Promise<{ dibuat: number; terhubung: number }> {
+  let dibuat = 0
+  let terhubung = 0
+
+  async function pastikanAda(nama: string): Promise<string | null> {
+    const bersih = nama.trim()
+    if (!bersih) return null
+    const tk = await db.tempatKerja.upsert({
+      where: { nama: bersih },
+      update: {},
+      create: { nama: bersih },
+    })
+    return tk.id
+  }
+
+  // 1) Master data demo bila masih kosong
+  const jumlahTK = await db.tempatKerja.count()
+  if (jumlahTK === 0) {
+    const demo = [
+      { nama: 'Puskesmas Tenggarong', alamat: 'Jl. Gajah Mada No. 10, Tenggarong' },
+      { nama: 'Puskesmas Seberang', alamat: 'Jl. Seberang No. 5, Tenggarong' },
+      { nama: 'Puskesmas Anggana', alamat: 'Jl. Raden Mataher No. 2, Anggana' },
+      { nama: 'RSUD Tenggarong', alamat: 'Jl. Cut Meutia No. 4, Tenggarong' },
+    ]
+    for (const t of demo) {
+      await db.tempatKerja.upsert({ where: { nama: t.nama }, update: {}, create: t })
+      dibuat++
+    }
+  }
+
+  // 2) Hubungkan profil asesi yang masih memakai teks bebas
+  const profil = await db.asesiProfile.findMany({
+    where: { tempatKerjaId: null, tempatBekerja: { not: null } },
+    select: { id: true, tempatBekerja: true },
+  })
+  for (const pr of profil) {
+    const id = await pastikanAda(pr.tempatBekerja as string)
+    if (id) {
+      await db.asesiProfile.update({ where: { id: pr.id }, data: { tempatKerjaId: id } })
+      terhubung++
+    }
+  }
+
+  // 3) Hubungkan akun pimpinan fasyankes yang belum terhubung
+  const pimpinan = await db.user.findMany({
+    where: { role: 'PIMPINAN_FASYANKES', tempatKerjaId: null, instansi: { not: null } },
+    select: { id: true, instansi: true },
+  })
+  for (const p of pimpinan) {
+    const id = await pastikanAda(p.instansi as string)
+    if (id) {
+      await db.user.update({ where: { id: p.id }, data: { tempatKerjaId: id } })
+      terhubung++
+    }
+  }
+
+  return { dibuat, terhubung }
 }

@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireApiRole } from '@/lib/role-guard'
+import { ambilWewenangPimpinan, pimpinanBolehAkses } from '@/lib/wewenang'
 
 /** POST /api/pimpinan/logbook — pimpinan fasyankes memverifikasi laporan
  * logbook bulanan asesi: setujui (DIVERIFIKASI) atau minta perbaikan (REVISI).
  * Body: { logbookId, aksi: 'DIVERIFIKASI' | 'REVISI', catatan? }
  *
- * Pimpinan hanya berhak memverifikasi laporan asesi yang fasyankesnya
- * sama dengan instansi pimpinan (nama fasyankes pada pengajuan). */
+ * Pimpinan hanya berhak memverifikasi laporan asesi yang tempat kerjanya
+ * sama dengan tempat kerja pimpinan (TempatKerja); untuk data lama yang
+ * belum ter-link, dipakai pencocokan instansi vs nama fasyankes pengajuan. */
 export async function POST(req: NextRequest) {
   const guard = await requireApiRole(['PIMPINAN_FASYANKES'])
   if (!guard.ok) return guard.response
@@ -34,7 +36,13 @@ export async function POST(req: NextRequest) {
     where: { id: logbookId },
     include: {
       pengajuan: {
-        select: { kode: true, fasyankes: true, user: { select: { nama: true } } },
+        select: {
+          kode: true,
+          fasyankes: true,
+          user: {
+            select: { nama: true, asesiProfile: { select: { tempatKerjaId: true } } },
+          },
+        },
       },
       entri: true,
     },
@@ -43,20 +51,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Laporan logbook tidak ditemukan' }, { status: 404 })
   }
 
-  // Kewenangan pimpinan: instansi pimpinan harus cocok dengan fasyankes asesi
-  const pimpinan = await db.user.findUnique({
-    where: { id: guard.user.id },
-    select: { instansi: true },
-  })
-  const instansiPimpinan = pimpinan?.instansi?.trim()
-  const fasyankesAsesi = logbook.pengajuan.fasyankes?.trim()
-  if (instansiPimpinan && fasyankesAsesi && instansiPimpinan !== fasyankesAsesi) {
-    return NextResponse.json(
-      {
-        error: `Laporan ini milik fasyankes "${fasyankesAsesi}" — bukan wewenang Anda (${instansiPimpinan})`,
-      },
-      { status: 403 }
-    )
+  // Kewenangan pimpinan: tempat kerja pimpinan = tempat kerja asesi
+  // (utama via TempatKerja, fallback pencocokan nama untuk data lama).
+  const pimpinan = await ambilWewenangPimpinan(guard.user.id)
+  const cek = pimpinanBolehAkses(
+    pimpinan,
+    logbook.pengajuan.user.asesiProfile?.tempatKerjaId ?? null,
+    logbook.pengajuan.fasyankes
+  )
+  if (!cek.ok) {
+    return NextResponse.json({ error: cek.alasan ?? 'Bukan wewenang Anda' }, { status: 403 })
   }
 
   if (logbook.status !== 'DIAJUKAN') {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
@@ -60,6 +60,8 @@ export type BarisAkun = {
   telepon: string | null
   isActive: boolean
   createdAt: Date | string
+  tempatKerjaId?: string | null
+  tempatKerja?: { nama: string } | null
   _count: { pengajuan: number }
 }
 
@@ -95,7 +97,15 @@ export function KelolaAkunManager({
   const [peranBaru, setPeranBaru] = useState('')
 
   const [dataTarget, setDataTarget] = useState<BarisAkun | null>(null)
-  const [form, setForm] = useState({ nama: '', nip: '', jabatan: '', instansi: '', telepon: '' })
+  const [form, setForm] = useState({ nama: '', nip: '', jabatan: '', instansi: '', telepon: '', tempatKerjaId: '' })
+  const [opsiTK, setOpsiTK] = useState<{ id: string; nama: string }[]>([])
+
+  useEffect(() => {
+    fetch('/api/tempat-kerja?semua=1')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setOpsiTK((d.items ?? []).map((t: { id: string; nama: string }) => ({ id: t.id, nama: t.nama }))))
+      .catch(() => {})
+  }, [])
 
   const [resetTarget, setResetTarget] = useState<BarisAkun | null>(null)
   const [sandiKustom, setSandiKustom] = useState('')
@@ -203,6 +213,7 @@ export function KelolaAkunManager({
       jabatan: u.jabatan ?? '',
       instansi: u.instansi ?? '',
       telepon: u.telepon ?? '',
+      tempatKerjaId: u.tempatKerjaId ?? '',
     })
   }
 
@@ -524,6 +535,36 @@ export function KelolaAkunManager({
                 value={form.instansi}
                 onChange={(e) => setForm({ ...form, instansi: e.target.value })}
               />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-tempatkerja">Fasyankes Terhubung (Tempat Kerja)</Label>
+              <Select
+                value={form.tempatKerjaId || 'TANPA'}
+                onValueChange={(v) =>
+                  setForm({
+                    ...form,
+                    tempatKerjaId: v === 'TANPA' ? '' : v,
+                    instansi: v === 'TANPA' ? form.instansi : opsiTK.find((t) => t.id === v)?.nama ?? form.instansi,
+                  })
+                }
+              >
+                <SelectTrigger id="f-tempatkerja" className="w-full">
+                  <SelectValue placeholder="Pilih fasyankes..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="TANPA">— Tidak dihubungkan —</SelectItem>
+                  {opsiTK.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.nama}
+                      {!t.aktif ? ' (nonaktif)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Wajib diisi untuk akun Pimpinan Fasyankes: menentukan asesi fasyankes mana yang
+                logbook dan SPK-nya dapat diproses akun ini.
+              </p>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="f-telepon">Telepon</Label>

@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ReadOnlyEmpty, ReadOnlyBanner } from '@/components/kredens/read-only'
+import { DokumenUnduh } from '@/components/kredens/dokumen-unduh'
 import { formatTanggal } from '@/lib/format'
 import { KODE_REKOMENDASI } from '@/lib/constants'
 import { Badge } from '@/components/ui/badge'
@@ -34,11 +35,23 @@ export default async function RKKPage({
         include: {
           kewenangan: { orderBy: { urutan: 'asc' } },
           rekomendasiTim: true,
+          dokumen: {
+            where: { jenis: 'RKK' },
+            select: {
+              id: true,
+              namaFile: true,
+              tipeFile: true,
+              ukuran: true,
+              diunggahOleh: true,
+              createdAt: true,
+            },
+          },
         },
       })
     : null
 
   const rt = pengajuan?.rekomendasiTim
+  const dokumenRkk = pengajuan?.dokumen?.[0] ?? null
   const disetujui = pengajuan?.kewenangan.filter((k) => k.kodeRekomendasi === '1' || k.kodeRekomendasi === '2') ?? []
 
   return (
@@ -65,6 +78,13 @@ export default async function RKKPage({
         />
       ) : (
         <>
+          {dokumenRkk && (
+            <DokumenUnduh
+              dokumen={dokumenRkk}
+              judul="Dokumen Rincian Kewenangan Klinis (Pindaian)"
+              keterangan="hasil penetapan tim kredensial"
+            />
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Kewenangan Klinis Disetujui</CardTitle>

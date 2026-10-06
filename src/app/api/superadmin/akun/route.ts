@@ -49,6 +49,8 @@ export async function GET() {
       telepon: true,
       isActive: true,
       createdAt: true,
+      tempatKerjaId: true,
+      tempatKerja: { select: { nama: true } },
       _count: { select: { pengajuan: true } },
     },
   })
@@ -155,6 +157,24 @@ export async function PATCH(req: NextRequest) {
     if ('nama' in body && !data.nama) {
       return NextResponse.json({ error: 'Nama tidak boleh kosong.' }, { status: 400 })
     }
+
+    // Tempat kerja (fasyankes) — khusus relevan untuk akun Pimpinan Fasyankes:
+    // menghubungkan akun ke master TempatKerja agar wewenangnya tepat.
+    if ('tempatKerjaId' in body) {
+      const tkId = String(body.tempatKerjaId ?? '').trim()
+      if (tkId) {
+        const tk = await db.tempatKerja.findUnique({ where: { id: tkId } })
+        if (!tk) {
+          return NextResponse.json({ error: 'Tempat kerja tidak ditemukan.' }, { status: 400 })
+        }
+        data.tempatKerjaId = tk.id
+        // Snapshot nama fasyankes pada instansi akun agar tampilan konsisten
+        data.instansi = tk.nama
+      } else {
+        data.tempatKerjaId = null
+      }
+    }
+
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ error: 'Tidak ada data yang diubah.' }, { status: 400 })
     }

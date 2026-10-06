@@ -14,7 +14,7 @@
  */
 import { db } from '@/lib/db'
 import { DDL_POSTGRES } from '@/lib/bootstrap-ddl'
-import { seedDemo, seedKewenanganTemplate, seedSuperadmin, seedPenugasanDemo } from '@/lib/seed-demo'
+import { seedDemo, seedKewenanganTemplate, seedSuperadmin, seedPenugasanDemo, migrasiTempatKerja } from '@/lib/seed-demo'
 
 let selesai = false
 let inFlight: Promise<void> | null = null
@@ -55,6 +55,10 @@ async function jalankan(): Promise<void> {
     // penugasan asesor agar tetap dinilai sesuai aturan baru.
     const tg = await seedPenugasanDemo()
     if (tg.dibuat) console.log('[bootstrap] Penugasan asesor demo dibuat untuk deployment lama.')
+    // Deployment lama: master data TempatKerja dibuat dari nilai teks yang
+    // sudah ada (biodata asesi & akun pimpinan) lalu dihubungkan via ID.
+    const tk = await migrasiTempatKerja()
+    if (tk.terhubung > 0) console.log(`[bootstrap] Tempat kerja: ${tk.dibuat} dibuat, ${tk.terhubung} terhubung.`)
   }
 }
 

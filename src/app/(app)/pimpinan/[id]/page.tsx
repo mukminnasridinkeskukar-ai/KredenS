@@ -3,8 +3,10 @@ import { db } from '@/lib/db'
 import { requirePageRole } from '@/lib/role-guard'
 import { DetailStaf, RiwayatStaf } from '@/components/kredens/staf/detail-staf'
 import { SpkForm } from '@/components/kredens/staf/spk-form'
+import { DokumenUpload } from '@/components/kredens/dokumen-upload'
 import { StatusAksi } from '@/components/kredens/staf/status-aksi'
 import { PrintButton } from '@/components/kredens/print-button'
+import { ambilWewenangPimpinan, pimpinanBolehAkses } from '@/lib/wewenang'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default async function PimpinanDetailPage({
@@ -18,17 +20,39 @@ export default async function PimpinanDetailPage({
   const p = await db.pengajuan.findUnique({
     where: { id },
     include: {
-      user: { select: { nama: true, nip: true, jabatan: true, email: true } },
+      user: { select: { nama: true, nip: true, jabatan: true, email: true, asesiProfile: { select: { tempatKerjaId: true } } } },
       formulir: true,
       kewenangan: { orderBy: { urutan: 'asc' } },
       rekomendasiKadis: true,
       spk: true,
+      dokumen: {
+        select: {
+          id: true,
+          jenis: true,
+          namaFile: true,
+          tipeFile: true,
+          ukuran: true,
+          diunggahOleh: true,
+          createdAt: true,
+        },
+      },
       riwayat: { orderBy: { createdAt: 'asc' } },
     },
   })
   if (!p) notFound()
 
+  // Wewenang fasyankes: pimpinan hanya memproses asesi fasyankesnya sendiri
+  const pimpinan = await ambilWewenangPimpinan(user.id)
+  const cek = pimpinanBolehAkses(
+    pimpinan,
+    p.user.asesiProfile?.tempatKerjaId ?? null,
+    p.fasyankes
+  )
+  if (!cek.ok) notFound()
+
+  const dokumenSpk = p.dokumen.find((d) => d.jenis === 'SPK') ?? null
   const bisaTerbitkan = ['KETETAPAN_KADIS', 'SURAT_PENUGASAN'].includes(p.status)
+  const bisaUnggahDokumen = ['KETETAPAN_KADIS', 'SURAT_PENUGASAN', 'SELESAI'].includes(p.status)
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -50,6 +74,17 @@ export default async function PimpinanDetailPage({
 
       {bisaTerbitkan && (
         <SpkForm pengajuanId={p.id} awal={p.spk} namaPimpinan={user.name ?? ''} />
+      )}
+
+      {bisaUnggahDokumen && (
+        <DokumenUpload
+          pengajuanId={p.id}
+          jenis="SPK"
+          apiPath="/api/pimpinan/spk/upload"
+          judul="Unggah Dokumen SPK (Pindaian Bertanda Tangan)"
+          deskripsi="Pindai Surat Penugasan Klinis yang telah ditandatangani dan dicap (PDF/JPG/PNG, maks 5 MB), lalu unggah di sini. Asesi dapat langsung mengunduh dokumen ini dari akunnya pada menu SPK dan RKK."
+          dokumen={dokumenSpk}
+        />
       )}
 
       {p.status === 'SURAT_PENUGASAN' && (

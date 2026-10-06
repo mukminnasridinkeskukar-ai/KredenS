@@ -1,11 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, HeartPulse, Loader2, Mail, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { APP_NAME, APP_FULL_NAME } from '@/lib/constants'
 
 const PILIHAN_PERAN = [
@@ -37,6 +44,16 @@ export default function DaftarPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [sukses, setSukses] = useState(false)
+  const [opsiTK, setOpsiTK] = useState<{ id: string; nama: string }[]>([])
+  const [tempatKerjaId, setTempatKerjaId] = useState('')
+
+  useEffect(() => {
+    if (peran !== 'PIMPINAN_FASYANKES' || opsiTK.length > 0) return
+    fetch('/api/tempat-kerja')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setOpsiTK((d.items ?? []).map((t: { id: string; nama: string }) => ({ id: t.id, nama: t.nama }))))
+      .catch(() => {})
+  }, [peran, opsiTK.length])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -49,12 +66,25 @@ export default function DaftarPage() {
       setError('Konfirmasi kata sandi tidak sama.')
       return
     }
+    if (peran === 'PIMPINAN_FASYANKES' && !tempatKerjaId) {
+      setError('Pimpinan Fasyankes wajib memilih fasyankes/tempat kerja dari daftar.')
+      return
+    }
     setLoading(true)
     try {
       const res = await fetch('/api/daftar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nama, email, peran, instansi, jabatan, kataSandi, konfirmasi }),
+        body: JSON.stringify({
+          nama,
+          email,
+          peran,
+          instansi: peran === 'PIMPINAN_FASYANKES' ? '' : instansi,
+          tempatKerjaId: peran === 'PIMPINAN_FASYANKES' ? tempatKerjaId : '',
+          jabatan,
+          kataSandi,
+          konfirmasi,
+        }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
@@ -185,15 +215,35 @@ export default function DaftarPage() {
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="instansi">Instansi / Fasyankes</Label>
-                    <Input
-                      id="instansi"
-                      placeholder="Puskesmas / RS"
-                      value={instansi}
-                      onChange={(e) => setInstansi(e.target.value)}
-                    />
-                  </div>
+                  {peran === 'PIMPINAN_FASYANKES' ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="fasyankes">Fasyankes / Tempat Kerja *</Label>
+                      <Select value={tempatKerjaId || undefined} onValueChange={setTempatKerjaId} required>
+                        <SelectTrigger id="fasyankes" className="w-full">
+                          <SelectValue placeholder="Pilih fasyankes..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {opsiTK.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>{t.nama}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        Menentukan asesi fasyankes yang laporan logbook dan SPK-nya dapat Anda
+                        proses. Bila fasyankes belum terdaftar, hubungi Superadmin Dinkes.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="instansi">Instansi / Fasyankes</Label>
+                      <Input
+                        id="instansi"
+                        placeholder="Puskesmas / RS"
+                        value={instansi}
+                        onChange={(e) => setInstansi(e.target.value)}
+                      />
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label htmlFor="jabatan">Jabatan</Label>
                     <Input

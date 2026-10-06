@@ -208,3 +208,14 @@ tertulis beberapa baris di atasnya. Langkah pemeriksaan, berurutan:
 - Build terverifikasi pada kode v1.1: `prisma generate --schema
   prisma/schema.postgres.prisma` + `next build` berjalan tanpa error (semua
   rute, termasuk Logbook, terdaftar).
+
+**6. Pembaruan versi 1.2 (unggah dokumen SPK/RKK + tempat kerja)**
+- Fitur baru: unggah pindaian SPK (pimpinan fasyankes) & RKK (ketua tim) yang dapat
+  diunduh asesi; tempat kerja asesi berupa pilihan fasyankes yang dikelola Superadmin
+  dan terhubung ke akun pimpinan fasyankes.
+- Tidak ada SQL manual: tabel & kolom baru (TempatKerja, DokumenPengajuan,
+  tempatKerjaId) dibuat OTOMATIS oleh bootstrap saat deployment baru diakses pertama
+  kali; data lama (teks tempat kerja/instansi) dimigrasikan otomatis ke daftar
+  TempatKerja.
+- Langkah pembaruan tetap sama: unggah isi ZIP terbaru ke GitHub (hapus file lama yang
+  sudah tidak ada), pastikan Redeploy berjalan, selesai.

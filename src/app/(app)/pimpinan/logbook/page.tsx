@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { requirePageRole } from '@/lib/role-guard'
 import { db } from '@/lib/db'
+import { ambilWewenangPimpinan, pimpinanBolehAkses } from '@/lib/wewenang'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LOGBOOK_STATUS, LOGBOOK_STATUS_COLORS, NAMA_BULAN } from '@/lib/constants'
@@ -53,26 +54,29 @@ export default async function LogbookPimpinanPage() {
   const user = await requirePageRole(['PIMPINAN_FASYANKES'])
 
   // Pimpinan hanya melihat laporan asesi fasyankesnya sendiri
-  // (instansi pimpinan = nama fasyankes pada pengajuan).
-  const pimpinan = await db.user.findUnique({
-    where: { id: user.id },
-    select: { instansi: true },
-  })
-  const instansi = pimpinan?.instansi?.trim()
+  // (utama: TempatKerja; fallback data lama: instansi vs nama fasyankes).
+  const pimpinan = await ambilWewenangPimpinan(user.id)
 
-  const daftar = await db.logbookBulanan.findMany({
+  const daftarSemua = await db.logbookBulanan.findMany({
     where: {
       status: { in: ['DIAJUKAN', 'DIVERIFIKASI', 'REVISI'] },
-      ...(instansi ? { pengajuan: { fasyankes: instansi } } : {}),
     },
     orderBy: [{ updatedAt: 'desc' }],
     include: {
       pengajuan: {
-        select: { kode: true, fasyankes: true, user: { select: { nama: true } } },
+        select: {
+          kode: true,
+          fasyankes: true,
+          user: { select: { nama: true, asesiProfile: { select: { tempatKerjaId: true } } } },
+        },
       },
       entri: { select: { tanggal: true } },
     },
   })
+
+  const daftar = daftarSemua.filter((l) =>
+    pimpinanBolehAkses(pimpinan, l.pengajuan.user.asesiProfile?.tempatKerjaId ?? null, l.pengajuan.fasyankes).ok
+  )
 
   const bentuk = daftar.map((l) => ({
     id: l.id,
@@ -101,11 +105,24 @@ export default async function LogbookPimpinanPage() {
         </p>
       </div>
 
-      {instansi && (
-        <p className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          Menampilkan laporan untuk fasyankes <span className="font-semibold text-foreground">{instansi}</span>.
-        </p>
-      )}
+      {(() => {
+        const namaFasyankes = pimpinan?.tempatKerja?.nama ?? pimpinan?.instansi ?? null
+        if (!namaFasyankes) {
+          return (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Fasyankes/tempat kerja akun Anda belum ditetapkan. Hubungi Superadmin agar akun ini
+              dihubungkan ke fasyankes yang benar.
+            </p>
+          )
+        }
+        return (
+          <p className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+            Menampilkan laporan untuk fasyankes{' '}
+            <span className="font-semibold text-foreground">{namaFasyankes}</span> — laporan asesi
+            fasyankes lain tidak dapat Anda verifikasi.
+          </p>
+        )
+      })()}
 
       <Card>
         <CardHeader>

@@ -44,6 +44,7 @@ import {
 } from '@/lib/constants'
 
 type Profil = Record<string, any>
+type OpsiTempatKerja = { id: string; nama: string }
 type Pendidikan = { id: string; jenjang: string; namaInstitusi: string; tahun: string | null; nomorIjazah: string | null }
 type Pengalaman = { id: string; tempatKerja: string; jabatan: string; periodeMulai: string | null; periodeSelesai: string | null; masihBekerja: boolean }
 type Pelatihan = { id: string; namaKegiatan: string; penyelenggara: string | null; tahun: string | null; jumlahJp: string | null; nomorSertifikat: string | null }
@@ -51,7 +52,7 @@ type Pelatihan = { id: string; namaKegiatan: string; penyelenggara: string | nul
 const BLANK: Record<string, string> = {
   namaLengkapGelar: '', tempatLahir: '', tanggalLahir: '', nip: '', nik: '',
   jenisProfesi: '', levelKompetensi: '', jenisKelamin: '', alamat: '', telepon: '',
-  email: '', statusKepegawaian: '', jenjangJabatan: '', tempatBekerja: '',
+  email: '', statusKepegawaian: '', jenjangJabatan: '', tempatBekerja: '', tempatKerjaId: '',
 }
 
 function Field({
@@ -100,18 +101,27 @@ export default function RiwayatHidupPage() {
   const [pendidikan, setPendidikan] = useState<Pendidikan[]>([])
   const [pengalaman, setPengalaman] = useState<Pengalaman[]>([])
   const [pelatihan, setPelatihan] = useState<Pelatihan[]>([])
+  const [opsiTK, setOpsiTK] = useState<OpsiTempatKerja[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     (async () => {
-      const res = await fetch('/api/biodata')
+      const [res, resTK] = await Promise.all([fetch('/api/biodata'), fetch('/api/tempat-kerja')])
       if (res.ok) {
         const d = await res.json()
-        setForm({ ...BLANK, ...Object.fromEntries(Object.entries(BLANK).map(([k]) => [k, d[k] ?? ''])) })
+        setForm({
+          ...BLANK,
+          ...Object.fromEntries(Object.entries(BLANK).map(([k]) => [k, d[k] ?? ''])),
+          tempatKerjaId: d.tempatKerja?.id ?? d.tempatKerjaId ?? '',
+        })
         setPendidikan(d.pendidikan ?? [])
         setPengalaman(d.pengalaman ?? [])
         setPelatihan(d.pelatihan ?? [])
+      }
+      if (resTK.ok) {
+        const d2 = await resTK.json()
+        setOpsiTK((d2.items ?? []).map((t: { id: string; nama: string }) => ({ id: t.id, nama: t.nama })))
       }
       setLoading(false)
     })()
@@ -167,7 +177,46 @@ export default function RiwayatHidupPage() {
             <SelectField label="Jenis Kelamin" value={form.jenisKelamin} onChange={set('jenisKelamin')} options={JENIS_KELAMIN} />
             <SelectField label="Status Kepegawaian" value={form.statusKepegawaian} onChange={set('statusKepegawaian')} options={STATUS_KEPEGAWAIAN} />
             <Field label="Jenjang Jabatan" value={form.jenjangJabatan} onChange={set('jenjangJabatan')} placeholder="Terampil / Ahli Pertama / ..." />
-            <Field label="Tempat Bekerja" value={form.tempatBekerja} onChange={set('tempatBekerja')} placeholder="Puskesmas ..." />
+            <div className="space-y-1.5">
+              <Label className="text-[13px]">Tempat Bekerja (Fasyankes)</Label>
+              {opsiTK.length > 0 ? (
+                <Select
+                  value={form.tempatKerjaId || undefined}
+                  onValueChange={(v) =>
+                    setForm((f) => ({
+                      ...f,
+                      tempatKerjaId: v === 'legacy' ? '' : v,
+                      tempatBekerja:
+                        v === 'legacy'
+                          ? f.tempatBekerja
+                          : opsiTK.find((t) => t.id === v)?.nama ?? f.tempatBekerja,
+                    }))
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Pilih fasyankes tempat Anda bekerja..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {opsiTK.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>{t.nama}</SelectItem>
+                    ))}
+                    {form.tempatKerjaId === '' && form.tempatBekerja !== '' && (
+                      <SelectItem value="legacy">{form.tempatBekerja} (nilai lama — pilih ulang untuk terhubung pimpinan)</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  value={form.tempatBekerja}
+                  onChange={(e) => setForm((f) => ({ ...f, tempatBekerja: e.target.value }))}
+                  placeholder="Puskesmas ..."
+                />
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Pilihan berasal dari daftar fasyankes resmi platform. Tempat kerja menentukan
+                pimpinan fasyankes yang memverifikasi logbook dan menerbitkan SPK Anda.
+              </p>
+            </div>
             <Field label="Nomor Telepon/Ponsel" value={form.telepon} onChange={set('telepon')} placeholder="08xx-xxxx-xxxx" />
             <Field label="Alamat Email" value={form.email} onChange={set('email')} type="email" />
           </div>

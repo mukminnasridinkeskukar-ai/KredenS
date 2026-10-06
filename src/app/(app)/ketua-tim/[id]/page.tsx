@@ -4,6 +4,7 @@ import { requirePageRole } from '@/lib/role-guard'
 import { DetailStaf, RiwayatStaf } from '@/components/kredens/staf/detail-staf'
 import { KewenanganEditor } from '@/components/kredens/staf/kewenangan-editor'
 import { RekomendasiTimForm } from '@/components/kredens/staf/rekomendasi-tim-form'
+import { DokumenUpload } from '@/components/kredens/dokumen-upload'
 
 export default async function KetuaTimDetailPage({
   params,
@@ -20,12 +21,27 @@ export default async function KetuaTimDetailPage({
       formulir: true,
       kewenangan: { orderBy: { urutan: 'asc' } },
       rekomendasiTim: true,
+      dokumen: {
+        select: {
+          id: true,
+          jenis: true,
+          namaFile: true,
+          tipeFile: true,
+          ukuran: true,
+          diunggahOleh: true,
+          createdAt: true,
+        },
+      },
       riwayat: { orderBy: { createdAt: 'asc' } },
     },
   })
   if (!p) notFound()
 
+  const dokumenRkk = p.dokumen.find((d) => d.jenis === 'RKK') ?? null
   const bisaEdit = ['PENILAIAN_TIM', 'REKOMENDASI_TIM'].includes(p.status)
+  const bisaUnggahDokumen = ['REKOMENDASI_TIM', 'KETETAPAN_KADIS', 'SURAT_PENUGASAN', 'SELESAI'].includes(
+    p.status
+  )
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -40,6 +56,17 @@ export default async function KetuaTimDetailPage({
 
       <DetailStaf p={p} />
       <KewenanganEditor pengajuanId={p.id} baris={p.kewenangan} bisaEdit={bisaEdit} />
+
+      {bisaUnggahDokumen && (
+        <DokumenUpload
+          pengajuanId={p.id}
+          jenis="RKK"
+          apiPath="/api/ketua-tim/rkk/upload"
+          judul="Unggah Dokumen Rincian Kewenangan Klinis (Pindaian Bertanda Tangan)"
+          deskripsi="Pindai dokumen RKK hasil penetapan tim kredensial yang telah ditandatangani (PDF/JPG/PNG, maks 5 MB), lalu unggah di sini. Asesi dapat langsung mengunduh dokumen ini dari akunnya pada menu SPK dan RKK."
+          dokumen={dokumenRkk}
+        />
+      )}
       {bisaEdit && (
         <RekomendasiTimForm
           pengajuanId={p.id}

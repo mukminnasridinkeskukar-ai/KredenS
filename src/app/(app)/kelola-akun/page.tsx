@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { getAuthSession } from '@/lib/role-guard'
 import { KelolaAkunManager } from '@/components/kredens/superadmin/kelola-akun-manager'
+import { TempatKerjaManager } from '@/components/kredens/superadmin/tempat-kerja-manager'
 
 export const metadata = { title: 'Kelola Akun — KREDENS' }
 
@@ -22,6 +23,7 @@ export default async function KelolaAkunPage() {
       telepon: true,
       isActive: true,
       createdAt: true,
+      tempatKerja: { select: { nama: true } },
       _count: { select: { pengajuan: true } },
     },
   })
@@ -36,6 +38,7 @@ export default async function KelolaAkunPage() {
         </p>
       </div>
       <KelolaAkunManager daftar={daftar} selfId={session.id} />
+      <TempatKerjaManager />
     </div>
   )
 }

@@ -21,6 +21,27 @@ export async function POST(req: NextRequest) {
   const jabatan = String(body.jabatan ?? '').trim()
   const kataSandi = String(body.kataSandi ?? '')
   const konfirmasi = String(body.konfirmasi ?? '')
+  const tempatKerjaId = String(body.tempatKerjaId ?? '').trim()
+
+  // Pimpinan fasyankes WAJIB memilih tempat kerja (fasyankes) dari daftar
+  // supaya akunnya terhubung tepat dengan asesi fasyankes tersebut.
+  let tempatKerja: { id: string; nama: string } | null = null
+  if (peran === 'PIMPINAN_FASYANKES') {
+    if (!tempatKerjaId) {
+      return NextResponse.json(
+        { error: 'Pimpinan Fasyankes wajib memilih fasyankes/tempat kerja dari daftar.' },
+        { status: 400 }
+      )
+    }
+    const tk = await db.tempatKerja.findUnique({ where: { id: tempatKerjaId } })
+    if (!tk || !tk.aktif) {
+      return NextResponse.json(
+        { error: 'Fasyankes/tempat kerja tidak tersedia. Pilih dari daftar yang muncul.' },
+        { status: 400 }
+      )
+    }
+    tempatKerja = { id: tk.id, nama: tk.nama }
+  }
 
   if (!nama || nama.length < 3) {
     return NextResponse.json({ error: 'Nama lengkap wajib diisi (minimal 3 karakter).' }, { status: 400 })
@@ -52,8 +73,9 @@ export async function POST(req: NextRequest) {
       passwordHash: hashPassword(kataSandi),
       nama,
       role: peran,
-      instansi: instansi || null,
+      instansi: tempatKerja?.nama ?? (instansi || null),
       jabatan: jabatan || null,
+      tempatKerjaId: tempatKerja?.id ?? null,
       isActive: false, // menunggu verifikasi Operator Kredensial
     },
   })

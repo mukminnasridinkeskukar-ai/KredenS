@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { Card, CardContent } from '@/components/ui/card'
 import { ReadOnlyEmpty, ReadOnlyBanner } from '@/components/kredens/read-only'
+import { DokumenUnduh } from '@/components/kredens/dokumen-unduh'
 import { formatTanggal } from '@/lib/format'
 import { FileSignature } from 'lucide-react'
 import { PengajuanPicker } from '@/components/kredens/pengajuan-picker'
@@ -30,11 +31,27 @@ export default async function SuratPenugasanKlinisPage({
   const pengajuan = terpilihId
     ? await db.pengajuan.findFirst({
         where: { id: terpilihId, userId: session.user.id },
-        include: { spk: true, rekomendasiKadis: true, user: true },
+        include: {
+          spk: true,
+          rekomendasiKadis: true,
+          user: true,
+          dokumen: {
+            where: { jenis: 'SPK' },
+            select: {
+              id: true,
+              namaFile: true,
+              tipeFile: true,
+              ukuran: true,
+              diunggahOleh: true,
+              createdAt: true,
+            },
+          },
+        },
       })
     : null
 
   const spk = pengajuan?.spk
+  const dokumenSpk = pengajuan?.dokumen?.[0] ?? null
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -53,6 +70,14 @@ export default async function SuratPenugasanKlinisPage({
         selectedId={terpilihId ?? ''}
         basePath="/spk-rkk/surat-penugasan-klinis"
       />
+
+      {dokumenSpk && (
+        <DokumenUnduh
+          dokumen={dokumenSpk}
+          judul="Dokumen Surat Penugasan Klinis (Pindaian)"
+          keterangan="diterbitkan pimpinan fasyankes Anda"
+        />
+      )}
 
       {!pengajuan || !spk ? (
         <ReadOnlyEmpty
