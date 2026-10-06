@@ -181,3 +181,30 @@ Setiap tahap otomatis terlihat di timeline asesi.
 **4. Ingin memperbarui aplikasi nanti**
 - Ubah file di GitHub (edit langsung di web, atau unggah ulang file yang berubah)
   → Vercel otomatis deploy ulang dalam ~1 menit.
+
+**5. Build gagal di Vercel — "exited with 1"**
+Pesan `Command ... exited with 1` hanyalah baris terakhir; penyebab sesungguhnya
+tertulis beberapa baris di atasnya. Langkah pemeriksaan, berurutan:
+
+- **Gunakan ZIP versi terbaru.** ZIP KREDENS v1.1 (dengan fitur Logbook) sudah
+  menyertakan `scripts/vercel-build.mjs` yang mengurus `prisma generate` +
+  `next build` secara otomatis. Skrip versi lama yang tertinggal di repo dapat
+  membuat build gagal — pastikan file `scripts/vercel-build.mjs` di repo adalah
+  versi dari ZIP terbaru (timpa file lama).
+- **Bersihkan file lama saat mengunggah versi baru.** GitHub Desktop *tidak*
+  menghapus file yang tidak ada lagi di ZIP baru. Cara aman: hapus seluruh isi
+  folder repo, lalu salin isi ZIP terbaru (isi folder `kredens/` ke **akar**
+  repo), commit, push.
+- **Pastikan struktur repo benar**: `package.json`, `src/`, `prisma/`,
+  `scripts/` harus berada di **akar repo**, bukan di dalam subfolder `kredens/`.
+  Bila berada di subfolder, isi **Root Directory** pada Vercel → Settings →
+  General dengan nama subfolder tersebut.
+- **Environment Variables** (Settings → Environment Variables) wajib berisi:
+  `DATABASE_URL` (URL PostgreSQL Neon), `NEXTAUTH_SECRET`, dan `NEXTAUTH_URL`
+  (= alamat situs persis, tanpa garis miring di akhir).
+- **Baca log yang sebenarnya**: tab Deployments → klik deployment merah →
+  Build Logs; gulir ke atas dari baris `exited with 1` dan cari baris berisi
+  kata `Error` / `error` — itulah penyebabnya.
+- Build terverifikasi pada kode v1.1: `prisma generate --schema
+  prisma/schema.postgres.prisma` + `next build` berjalan tanpa error (semua
+  rute, termasuk Logbook, terdaftar).

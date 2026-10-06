@@ -1,5 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs",
-  "buildCommand": "if [ -f scripts/vercel-build.mjs ]; then node scripts/vercel-build.mjs; else npx prisma generate --schema prisma/schema.postgres.prisma && npx next build; fi"
-}
