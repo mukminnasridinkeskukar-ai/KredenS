@@ -2,41 +2,50 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { CheckCircle2, HeartPulse, Loader2, Lock, Mail, UserRound } from 'lucide-react'
+import { CheckCircle2, HeartPulse, Loader2, Mail, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { APP_NAME, APP_FULL_NAME, APP_VERSI, ROLE_DAFTAR_MANDIRI, ROLE_LABELS } from '@/lib/constants'
+import { APP_NAME, APP_FULL_NAME } from '@/lib/constants'
+
+const PILIHAN_PERAN = [
+  {
+    nilai: 'ASESI',
+    judul: 'Asesi',
+    keterangan: 'Tenaga medis / tenaga kesehatan pengusul kredensial',
+  },
+  {
+    nilai: 'ASESOR',
+    judul: 'Asesor',
+    keterangan: 'Penilai kewenangan klinis pada tim kredensial',
+  },
+  {
+    nilai: 'PIMPINAN_FASYANKES',
+    judul: 'Pimpinan Fasyankes',
+    keterangan: 'Kepala Puskesmas / RS penerbit Surat Penugasan Klinis',
+  },
+]
 
 export default function DaftarPage() {
-  const router = useRouter()
-  const [form, setForm] = useState({
-    nama: '',
-    email: '',
-    password: '',
-    konfirmasi: '',
-    role: '',
-    instansi: '',
-    telepon: '',
-  })
+  const [nama, setNama] = useState('')
+  const [email, setEmail] = useState('')
+  const [peran, setPeran] = useState('ASESI')
+  const [instansi, setInstansi] = useState('')
+  const [jabatan, setJabatan] = useState('')
+  const [kataSandi, setKataSandi] = useState('')
+  const [konfirmasi, setKonfirmasi] = useState('')
   const [error, setError] = useState('')
-  const [sukses, setSukses] = useState('')
   const [loading, setLoading] = useState(false)
-
-  function set<K extends keyof typeof form>(k: K, v: string) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
+  const [sukses, setSukses] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    if (form.password.length < 8) {
+    if (kataSandi.length < 8) {
       setError('Kata sandi minimal 8 karakter.')
       return
     }
-    if (form.password !== form.konfirmasi) {
+    if (kataSandi !== konfirmasi) {
       setError('Konfirmasi kata sandi tidak sama.')
       return
     }
@@ -45,106 +54,94 @@ export default function DaftarPage() {
       const res = await fetch('/api/daftar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ nama, email, peran, instansi, jabatan, kataSandi, konfirmasi }),
       })
-      const data = await res.json().catch(() => ({}))
-      if (res.ok) {
-        setSukses(data.message ?? 'Pendaftaran berhasil.')
-      } else {
-        setError(data.error ?? 'Pendaftaran gagal. Silakan coba lagi.')
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setError(data?.error ?? 'Pendaftaran gagal. Silakan coba lagi.')
+        return
       }
+      setSukses(true)
     } catch {
-      setError('Terjadi kesalahan jaringan. Silakan coba lagi.')
+      setError('Tidak dapat menghubungi server. Periksa koneksi Anda.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4 py-10">
-      <div className="w-full max-w-lg">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <HeartPulse className="h-7 w-7" />
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/* Panel kiri — branding */}
+      <div className="relative flex min-h-[200px] flex-col justify-between bg-primary px-6 py-8 text-primary-foreground lg:min-h-screen lg:w-[46%] lg:px-12 lg:py-12">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-foreground/15 backdrop-blur">
+              <HeartPulse className="h-7 w-7" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">{APP_NAME}</h1>
+              <p className="text-sm text-primary-foreground/80">Dinas Kesehatan Kab. Kutai Kartanegara</p>
+            </div>
           </div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight">{APP_NAME} — Pendaftaran Akun</h1>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">{APP_FULL_NAME}</p>
+          <p className="mt-8 max-w-md text-sm leading-relaxed text-primary-foreground/90 lg:mt-12 lg:text-base">
+            {APP_FULL_NAME}. Daftarkan akun Anda, lengkapi biodata dan pengajuan kredensial,
+            lalu pantau proses hingga Surat Penugasan Klinis diterbitkan.
+          </p>
         </div>
+        <div className="mt-8 hidden gap-4 lg:grid lg:grid-cols-3">
+          {[
+            ['1', 'Daftarkan Akun'],
+            ['2', 'Verifikasi Operator'],
+            ['3', 'Aktif Digunakan'],
+          ].map(([v, l]) => (
+            <div key={l} className="rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 p-4">
+              <p className="text-lg font-bold">{v}</p>
+              <p className="text-xs text-primary-foreground/80">{l}</p>
+            </div>
+          ))}
+        </div>
+      </div>
 
-        <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+      {/* Panel kanan — form */}
+      <div className="flex flex-1 items-center justify-center bg-muted/40 px-4 py-10">
+        <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
           {sukses ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <CheckCircle2 className="h-12 w-12 text-emerald-600" />
-              <h2 className="text-lg font-bold">Pendaftaran Terkirim</h2>
-              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-                {sukses} Anda akan menerima pemberitahuan setelah akun disetujui, atau hubungi
-                Operator Kredensial Dinas Kesehatan untuk informasi lebih lanjut.
+            <div className="text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
+                <CheckCircle2 className="h-8 w-8 text-emerald-600" />
+              </div>
+              <h2 className="mt-4 text-xl font-bold">Pendaftaran Berhasil</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Akun <span className="font-semibold text-foreground">{email}</span> telah terdaftar
+                dengan status <span className="font-semibold">Menunggu Verifikasi</span>.
+                Operator Kredensial akan memeriksa pendaftaran Anda. Setelah diaktifkan,
+                Anda dapat masuk menggunakan email dan kata sandi ini.
               </p>
-              <Button className="mt-2" onClick={() => router.push('/login')}>
-                Kembali ke Halaman Masuk
+              <Button asChild className="mt-6 w-full min-h-[44px]">
+                <Link href="/login">Kembali ke Halaman Masuk</Link>
               </Button>
             </div>
           ) : (
             <>
-              <h2 className="text-xl font-bold text-foreground">Buat Akun Baru</h2>
+              <h2 className="flex items-center gap-2 text-xl font-bold text-foreground">
+                <UserPlus className="h-5 w-5 text-primary" /> Daftar Akun
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Pendaftaran terbuka untuk peran <strong>Asesi</strong>, <strong>Asesor</strong>, dan{' '}
-                <strong>Pimpinan Fasyankes</strong>. Akun aktif setelah diverifikasi operator.
+                Akun baru aktif setelah diverifikasi Operator Kredensial.
               </p>
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="role">Peran yang didaftarkan</Label>
-                  <Select value={form.role} onValueChange={(v) => set('role', v)} required>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Pilih peran..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ROLE_DAFTAR_MANDIRI.map((r) => (
-                        <SelectItem key={r} value={r}>
-                          {ROLE_LABELS[r]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="nama">Nama Lengkap (dengan gelar)</Label>
+                  <Input
+                    id="nama"
+                    required
+                    placeholder="Contoh: Ns. Budi Santoso, S.Kep"
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="nama">Nama lengkap (dengan gelar)</Label>
-                  <div className="relative">
-                    <UserRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="nama"
-                      required
-                      className="pl-9"
-                      placeholder="Contoh: Ns. Ratna Kurniawati, S.Kep"
-                      value={form.nama}
-                      onChange={(e) => set('nama', e.target.value)}
-                    />
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="instansi">Fasyankes / Instansi</Label>
-                    <Input
-                      id="instansi"
-                      className="pl-3"
-                      placeholder="Puskesmas / RS / UPTD"
-                      value={form.instansi}
-                      onChange={(e) => set('instansi', e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="telepon">No. HP (opsional)</Label>
-                    <Input
-                      id="telepon"
-                      inputMode="tel"
-                      placeholder="08xx-xxxx-xxxx"
-                      value={form.telepon}
-                      onChange={(e) => set('telepon', e.target.value)}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email aktif</Label>
+                  <Label htmlFor="email">Email Aktif</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
@@ -152,47 +149,85 @@ export default function DaftarPage() {
                       type="email"
                       required
                       autoComplete="email"
+                      placeholder="nama@kutakartanegara.go.id"
                       className="pl-9"
-                      placeholder="nama@instansi.go.id"
-                      value={form.email}
-                      onChange={(e) => set('email', e.target.value)}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Daftar sebagai</Label>
+                  <div className="grid gap-2">
+                    {PILIHAN_PERAN.map((p) => (
+                      <label
+                        key={p.nilai}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                          peran === p.nilai
+                            ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                            : 'hover:bg-muted/50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="peran"
+                          value={p.nilai}
+                          checked={peran === p.nilai}
+                          onChange={() => setPeran(p.nilai)}
+                          className="mt-1 accent-[var(--primary)]"
+                        />
+                        <span>
+                          <span className="block text-sm font-semibold text-foreground">{p.judul}</span>
+                          <span className="block text-xs text-muted-foreground">{p.keterangan}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="instansi">Instansi / Fasyankes</Label>
+                    <Input
+                      id="instansi"
+                      placeholder="Puskesmas / RS"
+                      value={instansi}
+                      onChange={(e) => setInstansi(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="jabatan">Jabatan</Label>
+                    <Input
+                      id="jabatan"
+                      placeholder="Opsional"
+                      value={jabatan}
+                      onChange={(e) => setJabatan(e.target.value)}
                     />
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="password">Kata sandi</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        id="password"
-                        type="password"
-                        required
-                        minLength={8}
-                        autoComplete="new-password"
-                        className="pl-9"
-                        placeholder="Minimal 8 karakter"
-                        value={form.password}
-                        onChange={(e) => set('password', e.target.value)}
-                      />
-                    </div>
+                    <Label htmlFor="kataSandi">Kata Sandi</Label>
+                    <Input
+                      id="kataSandi"
+                      type="password"
+                      required
+                      autoComplete="new-password"
+                      placeholder="Minimal 8 karakter"
+                      value={kataSandi}
+                      onChange={(e) => setKataSandi(e.target.value)}
+                    />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="konfirmasi">Ulangi kata sandi</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        id="konfirmasi"
-                        type="password"
-                        required
-                        minLength={8}
-                        autoComplete="new-password"
-                        className="pl-9"
-                        placeholder="Ulangi kata sandi"
-                        value={form.konfirmasi}
-                        onChange={(e) => set('konfirmasi', e.target.value)}
-                      />
-                    </div>
+                    <Label htmlFor="konfirmasi">Ulangi Kata Sandi</Label>
+                    <Input
+                      id="konfirmasi"
+                      type="password"
+                      required
+                      autoComplete="new-password"
+                      placeholder="Ulangi kata sandi"
+                      value={konfirmasi}
+                      onChange={(e) => setKonfirmasi(e.target.value)}
+                    />
                   </div>
                 </div>
                 {error && (
@@ -203,23 +238,22 @@ export default function DaftarPage() {
                 <Button type="submit" className="w-full min-h-[44px]" disabled={loading}>
                   {loading ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Memproses...
+                      <Loader2 className="h-4 w-4 animate-spin" /> Mengirim...
                     </>
                   ) : (
                     'Kirim Pendaftaran'
                   )}
                 </Button>
+                <p className="text-center text-sm text-muted-foreground">
+                  Sudah punya akun?{' '}
+                  <Link href="/login" className="font-semibold text-primary hover:underline">
+                    Masuk di sini
+                  </Link>
+                </p>
               </form>
-              <p className="mt-5 text-center text-sm text-muted-foreground">
-                Sudah punya akun?{' '}
-                <Link href="/login" className="font-semibold text-primary hover:underline">
-                  Masuk di sini
-                </Link>
-              </p>
             </>
           )}
         </div>
-        <p className="mt-4 text-center text-[10px] text-muted-foreground/70">KREDENS v{APP_VERSI}</p>
       </div>
     </div>
   )

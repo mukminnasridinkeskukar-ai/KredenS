@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -34,54 +36,66 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Loader2, Pencil, Plus, Info, Trash2, ListChecks, Search } from 'lucide-react'
 import {
-  KODE_DIMINTA,
-  KODE_REKOMENDASI,
-  DAFTAR_KEWENANGAN_REF,
-} from '@/lib/constants'
+  Loader2,
+  Pencil,
+  Plus,
+  Info,
+  Trash2,
+  ListChecks,
+  Search,
+  ClipboardList,
+  X,
+} from 'lucide-react'
+import { KODE_DIMINTA, KODE_REKOMENDASI } from '@/lib/constants'
 
 type PengajuanRing = { id: string; kode: string; jenis: string; status: string }
 type Kewenangan = {
   id: string; urutan: number; kodeRef: string | null; namaKewenangan: string
   kodeDiminta: string; kodeRekomendasi: string | null
 }
-type ItemTemplate = { id: string; kode: string; uraian: string; tingkatan: string | null }
-type TemplateState = {
-  profesi: string | null
-  tersedia: boolean
-  items: ItemTemplate[]
-  pesan?: string
+type TemplateItem = { kode: string; nama: string; detail: string | null; kategori: string | null }
+type TemplateResp = {
+  profesi: string | null; sedia: boolean; total: number
+  items: TemplateItem[]; pesan?: string
 }
+
+const MAX_TAMPIL = 100
 
 export default function KewenanganKlinisPage() {
   const [pengajuanList, setPengajuanList] = useState<PengajuanRing[]>([])
   const [selected, setSelected] = useState('')
   const [items, setItems] = useState<Kewenangan[]>([])
   const [loading, setLoading] = useState(true)
+  const [template, setTemplate] = useState<TemplateResp | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // dialog manual (tambah/sunting)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [edit, setEdit] = useState<Kewenangan | null>(null)
   const [form, setForm] = useState({ kodeRef: '', namaKewenangan: '', kodeDiminta: '1' })
-  const [busy, setBusy] = useState(false)
-  const [template, setTemplate] = useState<TemplateState>({ profesi: null, tersedia: false, items: [] })
-  const [cariTemplate, setCariTemplate] = useState('')
-  const [cariRef, setCariRef] = useState('')
+
+  // dialog katalog template (ambil massal)
+  const [katalogOpen, setKatalogOpen] = useState(false)
+  const [cari, setCari] = useState('')
+  const [kat, setKat] = useState('SEMUA')
+  const [pilih, setPilih] = useState<Set<string>>(new Set())
+
+  // pencari kode pada dialog manual
+  const [cariKode, setCariKode] = useState('')
 
   useEffect(() => {
     (async () => {
-      const res = await fetch('/api/template-kewenangan')
-      if (res.ok) setTemplate(await res.json())
-    })()
-  }, [])
-
-  useEffect(() => {
-    (async () => {
-      const res = await fetch('/api/pengajuan')
-      if (res.ok) {
-        const list: PengajuanRing[] = await res.json()
+      const [resP, resT] = await Promise.all([
+        fetch('/api/pengajuan'),
+        fetch('/api/kewenangan-template'),
+      ])
+      if (resP.ok) {
+        const list: PengajuanRing[] = await resP.json()
         setPengajuanList(list)
         if (list.length > 0) setSelected((s) => s || list[0].id)
       }
+      if (resT.ok) setTemplate(await resT.json())
       setLoading(false)
     })()
   }, [])
@@ -105,34 +119,94 @@ export default function KewenanganKlinisPage() {
   const selectedP = pengajuanList.find((p) => p.id === selected)
   const editable = selectedP?.status === 'DRAFT'
 
-  const hasilTemplate = cariTemplate.trim()
-    ? template.items.filter(
-        (it) =>
-          it.kode.toLowerCase().includes(cariTemplate.toLowerCase()) ||
-          it.uraian.toLowerCase().includes(cariTemplate.toLowerCase())
-      )
-    : template.items
-  const tampilTemplate = hasilTemplate.slice(0, 150)
+  // kategori tersedia pada template (mis. Perawat: Diagnosa / Tindakan)
+  const kategoriList = useMemo(() => {
+    if (!template?.sedia) return []
+    return Array.from(new Set(template.items.map((i) => i.kategori).filter(Boolean) as string[]))
+  }, [template])
 
-  const hasilRef = cariRef.trim()
-    ? template.items.filter(
-        (it) =>
-          it.kode.toLowerCase().includes(cariRef.toLowerCase()) ||
-          it.uraian.toLowerCase().includes(cariRef.toLowerCase())
-      ).slice(0, 30)
-    : template.items.slice(0, 30)
+  const hasilFilter = useMemo(() => {
+    if (!template?.sedia) return []
+    const q = cari.trim().toLowerCase()
+    return template.items.filter((i) => {
+      if (kat !== 'SEMUA' && i.kategori !== kat) return false
+      if (!q) return true
+      return (
+        i.kode.toLowerCase().includes(q) ||
+        i.nama.toLowerCase().includes(q) ||
+        (i.detail ?? '').toLowerCase().includes(q)
+      )
+    })
+  }, [template, cari, kat])
+
+  const kodeSudahAda = useMemo(
+    () => new Set(items.map((i) => i.kodeRef).filter(Boolean) as string[]),
+    [items]
+  )
+
+  const saranKode = useMemo(() => {
+    if (!template?.sedia) return []
+    const q = cariKode.trim().toLowerCase()
+    if (!q) return []
+    return template.items
+      .filter(
+        (i) =>
+          i.kode.toLowerCase().includes(q) ||
+          i.nama.toLowerCase().includes(q) ||
+          (i.detail ?? '').toLowerCase().includes(q)
+      )
+      .slice(0, 30)
+  }, [template, cariKode])
 
   function openAdd() {
     setEdit(null)
     setForm({ kodeRef: '', namaKewenangan: '', kodeDiminta: '1' })
-    setCariRef('')
+    setCariKode('')
     setDialogOpen(true)
   }
   function openEdit(row: Kewenangan) {
     setEdit(row)
     setForm({ kodeRef: row.kodeRef ?? '', namaKewenangan: row.namaKewenangan, kodeDiminta: row.kodeDiminta })
-    setCariRef('')
+    setCariKode('')
     setDialogOpen(true)
+  }
+
+  function togglePilih(kode: string, checked: boolean) {
+    setPilih((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(kode)
+      else next.delete(kode)
+      return next
+    })
+  }
+
+  async function simpanDariTemplate() {
+    if (!selected || pilih.size === 0 || !template?.sedia) return
+    setBusy(true)
+    const dipilih = template.items
+      .filter((i) => pilih.has(i.kode))
+      .map((i) => ({ kodeRef: i.kode, namaKewenangan: i.nama }))
+    const res = await fetch(`/api/pengajuan/${selected}/kewenangan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: dipilih }),
+    })
+    setBusy(false)
+    const d = await res.json().catch(() => ({}))
+    if (res.ok) {
+      const lewati = dipilih.length - (Array.isArray(d) ? d.length : 0)
+      toast.success(
+        `${Array.isArray(d) ? d.length : dipilih.length} kewenangan ditambahkan dari template.` +
+          (lewati > 0 ? ` ${lewati} item dilewati (sudah ada).` : '')
+      )
+      setPilih(new Set())
+      setCari('')
+      setKat('SEMUA')
+      setKatalogOpen(false)
+      loadItems(selected)
+    } else {
+      toast.error(d.error ?? 'Gagal menambahkan dari template')
+    }
   }
 
   async function save() {
@@ -187,76 +261,6 @@ export default function KewenanganKlinisPage() {
         </p>
       </div>
 
-      {template.tersedia ? (
-        <Card>
-          <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-            <div>
-              <CardTitle className="text-base">Daftar Acuan Kewenangan Klinis — {template.profesi}</CardTitle>
-              <CardDescription>
-                {template.items.length} item sesuai profesi Anda. Pilih dari daftar ini saat
-                mengusulkan kewenangan pada pengajuan.
-              </CardDescription>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={cariTemplate}
-                onChange={(e) => setCariTemplate(e.target.value)}
-                placeholder="Cari kode / tindakan..."
-                className="pl-9"
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="max-h-96 overflow-auto rounded-lg border">
-              <Table>
-                <TableHeader className="sticky top-0 bg-background">
-                  <TableRow>
-                    <TableHead className="w-10">No</TableHead>
-                    <TableHead className="w-32">Kode</TableHead>
-                    <TableHead>Daftar Tindakan Klinis</TableHead>
-                    <TableHead className="w-28">Tingkatan</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {tampilTemplate.map((it, i) => (
-                    <TableRow key={it.id}>
-                      <TableCell>{i + 1}</TableCell>
-                      <TableCell className="font-mono text-xs">{it.kode}</TableCell>
-                      <TableCell className="text-xs leading-snug">{it.uraian}</TableCell>
-                      <TableCell className="text-xs">{it.tingkatan || '—'}</TableCell>
-                    </TableRow>
-                  ))}
-                  {tampilTemplate.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
-                        Tidak ada yang cocok dengan pencarian.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-            {hasilTemplate.length > tampilTemplate.length && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Menampilkan 150 dari {hasilTemplate.length} item — gunakan pencarian untuk
-                mempersempit.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        template.pesan && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              {template.pesan} Daftar kewenangan per profesi dikelola oleh Superadmin Dinas
-              Kesehatan melalui unggah massal.
-            </span>
-          </div>
-        )
-      )}
-
       {pengajuanList.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
@@ -288,6 +292,38 @@ export default function KewenanganKlinisPage() {
               </SelectContent>
             </Select>
           </div>
+
+          {/* Sumber template sesuai profesi pada Riwayat Hidup */}
+          {template && (
+            <div
+              className={
+                template.sedia
+                  ? 'flex items-start gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900'
+                  : 'flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800'
+              }
+            >
+              {template.sedia ? (
+                <ClipboardList className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div>
+                {template.sedia ? (
+                  <>
+                    Profesi pada Riwayat Hidup Anda:{' '}
+                    <span className="font-semibold">{template.profesi}</span> — daftar usulan
+                    diambil dari <span className="font-semibold">Template Kewenangan Klinis standar Dinkes Kukar</span>{' '}
+                    ({template.total} kewenangan).{' '}
+                    <Link href="/biodata/formulir" className="underline underline-offset-2">
+                      Ubah profesi
+                    </Link>
+                  </>
+                ) : (
+                  template.pesan
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Legenda kode */}
           <div className="grid gap-4 lg:grid-cols-2">
@@ -338,19 +374,30 @@ export default function KewenanganKlinisPage() {
                 <CardTitle>Daftar Kewenangan Klinis Diusulkan</CardTitle>
                 <CardDescription>
                   {items.length} item · {selectedP?.kode}
+                  {template?.sedia ? ` · Template ${template.profesi}` : ''}
                 </CardDescription>
               </div>
               {editable && (
-                <Button size="sm" onClick={openAdd}>
-                  <Plus className="mr-1.5 h-4 w-4" /> Tambah Kewenangan
-                </Button>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {template?.sedia && (
+                    <Button size="sm" variant="outline" onClick={() => setKatalogOpen(true)}>
+                      <Search className="mr-1.5 h-4 w-4" /> Ambil dari Template
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={openAdd}>
+                    <Plus className="mr-1.5 h-4 w-4" /> Tambah Manual
+                  </Button>
+                </div>
               )}
             </CardHeader>
             <CardContent>
               {items.length === 0 ? (
                 <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
                   Belum ada kewenangan klinis yang diusulkan.
-                  {editable && ' Tambahkan minimal satu item sebelum mengajukan.'}
+                  {editable &&
+                    (template?.sedia
+                      ? ' Gunakan "Ambil dari Template" untuk memilih dari daftar standar Dinkes.'
+                      : ' Tambahkan minimal satu item sebelum mengajukan.')}
                 </p>
               ) : (
                 <div className="overflow-x-auto rounded-lg border">
@@ -358,7 +405,7 @@ export default function KewenanganKlinisPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-10">No</TableHead>
-                        <TableHead className="w-24">Kode</TableHead>
+                        <TableHead className="w-28">Kode</TableHead>
                         <TableHead>Daftar Diagnosa/Keterampilan</TableHead>
                         <TableHead className="w-20">Diminta</TableHead>
                         <TableHead className="w-28">Rekomendasi</TableHead>
@@ -370,7 +417,14 @@ export default function KewenanganKlinisPage() {
                         <TableRow key={row.id}>
                           <TableCell>{i + 1}</TableCell>
                           <TableCell className="font-mono text-xs">{row.kodeRef ?? '-'}</TableCell>
-                          <TableCell className="font-medium">{row.namaKewenangan}</TableCell>
+                          <TableCell className="font-medium">
+                            {row.namaKewenangan}
+                            {row.kodeRef && template?.sedia && (
+                              <Badge variant="secondary" className="ml-2 font-normal">
+                                Template
+                              </Badge>
+                            )}
+                          </TableCell>
                           <TableCell>
                             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary">
                               {row.kodeDiminta}
@@ -422,75 +476,192 @@ export default function KewenanganKlinisPage() {
         </>
       )}
 
-      {/* Dialog tambah/edit */}
+      {/* Dialog katalog template — ambil massal sesuai profesi */}
+      <Dialog open={katalogOpen} onOpenChange={(o) => { setKatalogOpen(o); if (!o) { setPilih(new Set()); setCari(''); setKat('SEMUA') } }}>
+        <DialogContent className="flex max-h-[85vh] flex-col gap-3 overflow-hidden sm:max-w-3xl">
+          <DialogHeader className="shrink-0 space-y-1">
+            <DialogTitle>
+              Ambil dari Template {template?.sedia ? `— ${template.profesi}` : ''}
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              Daftar Kewenangan Klinis standar Dinkes Kukar ({template?.total ?? 0} kewenangan).
+              Centang item lalu tambahkan ke usulan Anda. Gulir ke bawah/kanan bila daftar panjang.
+            </p>
+          </DialogHeader>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="relative min-w-56 flex-1">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari kode atau nama kewenangan..."
+                className="pl-8"
+              />
+            </div>
+            {kategoriList.length > 0 && (
+              <div className="flex gap-1.5">
+                {['SEMUA', ...kategoriList].map((k) => (
+                  <Button
+                    key={k}
+                    size="sm"
+                    variant={kat === k ? 'default' : 'outline'}
+                    className="h-9"
+                    onClick={() => setKat(k)}
+                  >
+                    {k === 'SEMUA' ? 'Semua' : k}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Area daftar: gulir bebas atas-bawah & kiri-kanan; footer tetap terlihat */}
+          <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+            <div className="w-max min-w-full divide-y">
+              {hasilFilter.length === 0 ? (
+                <p className="whitespace-nowrap p-6 text-center text-sm text-muted-foreground">
+                  Tidak ada hasil untuk pencarian &quot;{cari}&quot;.
+                </p>
+              ) : (
+                hasilFilter.slice(0, MAX_TAMPIL).map((t) => {
+                  const sudah = kodeSudahAda.has(t.kode)
+                  return (
+                    <label
+                      key={t.kode}
+                      className={
+                        'flex cursor-pointer items-start gap-3 px-4 py-2.5 hover:bg-muted/60' +
+                        (sudah ? ' cursor-not-allowed opacity-60' : '')
+                      }
+                    >
+                      <Checkbox
+                        className="mt-1 shrink-0"
+                        checked={sudah || pilih.has(t.kode)}
+                        disabled={sudah}
+                        onCheckedChange={(v) => togglePilih(t.kode, v === true)}
+                      />
+                      <div className="min-w-0">
+                        <p className="whitespace-nowrap text-sm font-medium leading-snug">
+                          <span className="mr-2 font-mono text-xs text-muted-foreground">{t.kode}</span>
+                          {t.nama}
+                          {sudah && (
+                            <Badge variant="secondary" className="ml-2 font-normal">
+                              sudah diusulkan
+                            </Badge>
+                          )}
+                        </p>
+                        {t.detail && (
+                          <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground" title={t.detail}>
+                            {t.detail}
+                          </p>
+                        )}
+                        {t.kategori && (
+                          <p className="mt-0.5 whitespace-nowrap text-[11px] uppercase tracking-wide text-muted-foreground/70">
+                            {t.kategori}
+                          </p>
+                        )}
+                      </div>
+                    </label>
+                  )
+                })
+              )}
+            </div>
+          </div>
+          {hasilFilter.length > MAX_TAMPIL && (
+            <p className="shrink-0 text-xs text-muted-foreground">
+              Menampilkan {MAX_TAMPIL} dari {hasilFilter.length} hasil — perkaya kata kunci untuk
+              mempersempit.
+            </p>
+          )}
+
+          <DialogFooter className="shrink-0 items-center gap-2 border-t pt-3 sm:justify-between">
+            <span className="text-sm text-muted-foreground">
+              {pilih.size} item dipilih
+            </span>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setKatalogOpen(false)}>
+                Tutup
+              </Button>
+              <Button onClick={simpanDariTemplate} disabled={busy || pilih.size === 0}>
+                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Tambahkan {pilih.size > 0 ? `(${pilih.size})` : ''}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog tambah/sunting manual */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{edit ? 'Sunting' : 'Tambah'} Kewenangan Klinis</DialogTitle>
+            {template?.sedia && !edit && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Ingin memilih dari daftar standar Dinkes? Gunakan{' '}
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  onClick={() => { setDialogOpen(false); setKatalogOpen(true) }}
+                >
+                  Ambil dari Template
+                </button>
+                .
+              </p>
+            )}
           </DialogHeader>
           <div className="grid gap-4">
             <div className="space-y-1.5">
               <Label className="text-[13px]">
-                Kode {template.tersedia ? `— dari daftar ${template.profesi}` : '(opsional — dari daftar Dinkes Kukar)'}
+                Kode {template?.sedia ? `(template ${template.profesi})` : '(opsional)'}
               </Label>
-              {template.tersedia ? (
-                <div className="space-y-2">
-                  <Input
-                    value={cariRef}
-                    onChange={(e) => setCariRef(e.target.value)}
-                    placeholder="Cari kode atau nama tindakan..."
-                  />
-                  <div className="max-h-52 overflow-auto rounded-lg border">
-                    {hasilRef.map((it) => (
-                      <button
-                        key={it.id}
-                        type="button"
-                        onClick={() =>
-                          setForm({ ...form, kodeRef: it.kode, namaKewenangan: it.uraian })
-                        }
-                        className={`flex w-full items-start gap-3 border-b px-3 py-2 text-left text-xs last:border-0 hover:bg-muted ${
-                          form.kodeRef === it.kode ? 'bg-primary/10' : ''
-                        }`}
-                      >
-                        <span className="w-28 shrink-0 font-mono font-semibold">{it.kode}</span>
-                        <span className="leading-snug">{it.uraian}</span>
-                      </button>
-                    ))}
-                    {hasilRef.length === 0 && (
-                      <p className="px-3 py-4 text-center text-xs text-muted-foreground">
-                        Tidak ada yang cocok — tulis nama tindakan secara manual di bawah.
-                      </p>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Klik salah satu baris untuk mengisi kode &amp; nama secara otomatis, atau
-                    tulis manual pada kolom di bawah.
-                  </p>
+              {form.kodeRef ? (
+                <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
+                  <Badge variant="secondary" className="font-mono">{form.kodeRef}</Badge>
+                  <span className="min-w-0 flex-1 truncate text-sm">{form.namaKewenangan}</span>
+                  {!edit && (
+                    <button
+                      type="button"
+                      aria-label="Bersihkan kode"
+                      className="text-muted-foreground hover:text-foreground"
+                      onClick={() => setForm({ ...form, kodeRef: '', namaKewenangan: '' })}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               ) : (
-                <Select
-                  value={form.kodeRef || 'TANPA_KODE'}
-                  onValueChange={(v) => {
-                    if (v === 'TANPA_KODE') {
-                      setForm({ ...form, kodeRef: '', namaKewenangan: '' })
-                    } else {
-                      const ref = DAFTAR_KEWENANGAN_REF.find((r) => r.kode === v)
-                      setForm({ ...form, kodeRef: v, namaKewenangan: ref?.nama ?? form.namaKewenangan })
+                <div className="relative">
+                  <Input
+                    value={cariKode}
+                    onChange={(e) => setCariKode(e.target.value)}
+                    placeholder={
+                      template?.sedia
+                        ? 'Cari kode/nama dari template... (boleh dikosongkan)'
+                        : 'Tulis tanpa kode — isi nama di bawah'
                     }
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Pilih kode kewenangan..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-64">
-                    <SelectItem value="TANPA_KODE">Tanpa kode (tulis manual)</SelectItem>
-                    {DAFTAR_KEWENANGAN_REF.map((r) => (
-                      <SelectItem key={r.kode} value={r.kode}>
-                        {r.kode} — {r.nama}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  />
+                  {template?.sedia && saranKode.length > 0 && (
+                    <div className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-lg border bg-popover shadow-md">
+                      <div className="w-max min-w-full">
+                        {saranKode.map((s) => (
+                          <button
+                            key={s.kode}
+                            type="button"
+                            className="block w-full whitespace-nowrap px-3 py-2 text-left text-sm hover:bg-muted"
+                            onClick={() => {
+                              setForm({ ...form, kodeRef: s.kode, namaKewenangan: s.nama })
+                              setCariKode('')
+                            }}
+                          >
+                            <span className="mr-2 font-mono text-xs text-muted-foreground">{s.kode}</span>
+                            {s.nama}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
             <div className="space-y-1.5">

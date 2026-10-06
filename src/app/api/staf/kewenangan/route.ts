@@ -37,16 +37,16 @@ export async function PUT(req: NextRequest) {
     )
   }
 
-  // Hanya asesor yang ditetapkan operator (salah satu dari tiga) yang dapat menilai.
-  if (['ASESOR', 'MITRA_BESTARI'].includes(guard.user.role)) {
-    const ditugaskan = await db.asesorDitetapkan.findUnique({
-      where: {
-        pengajuanId_asesorId: { pengajuanId, asesorId: guard.user.id },
-      },
+  // Hanya tiga asesor yang ditetapkan Operator pada saat verifikasi lolos
+  // yang boleh menilai (Mitra Bestari/Ketua Tim/Superadmin tidak dibatasi).
+  if (guard.user.role === 'ASESOR') {
+    const ditugaskan = await db.penugasanAsesor.findUnique({
+      where: { pengajuanId_asesorId: { pengajuanId, asesorId: guard.user.id } },
+      select: { id: true },
     })
     if (!ditugaskan) {
       return NextResponse.json(
-        { error: 'Anda bukan salah satu dari tiga asesor yang ditetapkan untuk pengajuan ini' },
+        { error: 'Anda tidak ditetapkan sebagai asesor penilai untuk pengajuan ini.' },
         { status: 403 }
       )
     }

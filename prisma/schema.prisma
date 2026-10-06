@@ -19,50 +19,18 @@ model User {
   email        String   @unique
   passwordHash String
   nama         String
-  role         String // ASESI | ASESOR | OPERATOR_KREDENSIAL | KETUA_TIM_KREDENSIAL | MITRA_BESTARI | PIMPINAN_FASYANKES | KEPALA_DINAS_KESEHATAN | SUPERADMIN
+  role         String // ASESI | ASESOR | OPERATOR_KREDENSIAL | KETUA_TIM_KREDENSIAL | MITRA_BESTARI | PIMPINAN_FASYANKES | KEPALA_DINAS_KESEHATAN
   nip          String?
   jabatan      String?
   instansi     String?
   telepon      String?
   isActive     Boolean  @default(true)
-  // AKTIF | PENDING (menunggu verifikasi operator) | DITOLAK
-  statusAkun   String   @default("AKTIF")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   asesiProfile AsesiProfile?
   pengajuan    Pengajuan[]
-  penugasan    AsesorDitetapkan[]
-}
-
-// Tiga asesor yang ditetapkan operator untuk menilai sebuah pengajuan
-model AsesorDitetapkan {
-  id             String   @id @default(cuid())
-  pengajuan      Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
-  pengajuanId    String
-  asesor         User     @relation(fields: [asesorId], references: [id], onDelete: Cascade)
-  asesorId       String
-  ditetapkanOleh String?
-  createdAt      DateTime @default(now())
-
-  @@unique([pengajuanId, asesorId])
-}
-
-// ============ TEMPLATE KEWENANGAN KLINIS PER PROFESI ============
-// Daftar acuan kewenangan klinis tiap profesi (Dokter, Dokter Gigi,
-// Perawat, Bidan, dst). Diisi superadmin lewat unggah massal Excel/CSV.
-// Asesi melihat/mengusulkan kewenangan sesuai profesi masing-masing.
-model TemplateKewenangan {
-  id        String   @id @default(cuid())
-  profesi   String // "Dokter" | "Dokter Gigi" | "Perawat" | "Bidan" | profesi lain
-  kode      String
-  uraian    String
-  tingkatan String?
-  urutan    Int      @default(0)
-  createdAt DateTime @default(now())
-
-  @@unique([profesi, kode])
-  @@index([profesi])
+  penugasanAsesor PenugasanAsesor[]
 }
 
 // ============ BIODATA ASESI (sheet: RIWAYAT HIDUP) ============
@@ -150,7 +118,8 @@ model Pengajuan {
   spk              SuratPenugasanKlinis?
   jadwal           JadwalKredensial[]
   riwayat          RiwayatStatus[]
-  asesorDitetapkan AsesorDitetapkan[]
+  penugasanAsesor  PenugasanAsesor[]
+  logbook          LogbookBulanan[]
 }
 
 // sheet: FORMULIR
@@ -185,6 +154,21 @@ model KewenanganKlinis {
   kodeDiminta        String // 1=Kompeten sepenuhnya, 2=Perlu supervisi, 3=Di luar kompetensi, 4=Fasilitas tidak tersedia
   kodeRekomendasi    String? // 1=Disetujui penuh, 2=Disetujui dg supervisi, 3=Tidak disetujui (kompetensi), 4=Tidak disetujui (fasilitas)
   catatanRekomendasi String?
+}
+
+// Template Daftar Kewenangan Klinis standar Dinkes Kukar (per profesi)
+// Sumber: RINCIAN KEWENANGAN KLINIS REVISI BARU.xlsx
+model KewenanganTemplate {
+  id       String  @id @default(cuid())
+  profesi  String // Dokter | Dokter Gigi | Perawat | Bidan (sesuai JENIS_PROFESI)
+  kode     String // TD.001 / TDG.001 / D.0001 / TK.0001 / Q.86KEB01.xxx.1
+  nama     String
+  detail   String? // sub-rincian bullet (mis. enumerasi diagnosis dokter gigi)
+  kategori String? // Diagnosa Keperawatan | Tindakan Keperawatan (Perawat)
+  urutan   Int     @default(0)
+
+  @@unique([profesi, kode])
+  @@index([profesi])
 }
 
 // sheet: REKOMENDASI TIM (read-only utk asesi)
@@ -257,4 +241,63 @@ model RiwayatStatus {
   keterangan  String?
   oleh        String?
   createdAt   DateTime @default(now())
+}
+
+// Penetapan tiga asesor penilai oleh Operator saat verifikasi berkas
+// dinyatakan lengkap. Hanya asesor yang tercatat di sini yang dapat
+// melakukan penilaian kewenangan klinis pada pengajuan terkait.
+model PenugasanAsesor {
+  id          String    @id @default(cuid())
+  pengajuan   Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId String
+  asesor      User      @relation(fields: [asesorId], references: [id], onDelete: Cascade)
+  asesorId    String
+  ditetapkanOleh String? // nama operator yang menetapkan
+  createdAt   DateTime  @default(now())
+
+  @@unique([pengajuanId, asesorId])
+  @@index([asesorId])
+}
+
+// ============ LOGBOOK KEWENANGAN KLINIS ============
+// Laporan kegiatan bulanan asesi atas kewenangan klinis yang telah
+// disetujui tim kredensial (kodeRekomendasi 1 atau 2). Isian berbentuk
+// cek list harian; laporan bulanan wajib diverifikasi pimpinan fasyankes
+// tempat asesi bertugas.
+model LogbookBulanan {
+  id          String    @id @default(cuid())
+  pengajuan   Pengajuan @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  pengajuanId String
+  bulan       Int // 1..12 (Januari = 1)
+  tahun       Int
+
+  // DRAFT | DIAJUKAN | DIVERIFIKASI | REVISI
+  status           String    @default("DRAFT")
+  catatanPimpinan  String?   // catatan pimpinan saat verifikasi / minta revisi
+  diverifikasiOleh String?   // nama pimpinan fasyankes
+  diverifikasiPada DateTime?
+  submittedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  entri LogbookEntri[]
+
+  @@unique([pengajuanId, bulan, tahun])
+  @@index([pengajuanId])
+}
+
+// Cek list harian: satu baris = pada tanggal X asesi melaksanakan
+// kewenangan Y (dengan jumlah kasus & catatan opsional).
+model LogbookEntri {
+  id           String         @id @default(cuid())
+  logbook      LogbookBulanan @relation(fields: [logbookId], references: [id], onDelete: Cascade)
+  logbookId    String
+  tanggal      String // yyyy-MM-dd, wajib di dalam periode bulan logbook
+  kewenanganId String // referensi KewenanganKlinis (yang disetujui)
+  jumlahKasus  Int            @default(0)
+  catatan      String?
+  createdAt    DateTime       @default(now())
+
+  @@unique([logbookId, tanggal, kewenanganId])
+  @@index([logbookId])
 }

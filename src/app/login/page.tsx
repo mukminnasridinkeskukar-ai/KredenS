@@ -8,7 +8,7 @@ import { HeartPulse, Loader2, Lock, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { APP_NAME, APP_FULL_NAME, APP_VERSI } from '@/lib/constants'
+import { APP_NAME, APP_FULL_NAME } from '@/lib/constants'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -24,6 +24,23 @@ export default function LoginPage() {
     const res = await signIn('credentials', { email, password, redirect: false })
     setLoading(false)
     if (res?.error) {
+      // Bedakan pesan: akun terdaftar namun belum diverifikasi operator
+      try {
+        const cek = await fetch('/api/cek-akun', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, kataSandi: password }),
+        })
+        const data = await cek.json()
+        if (data?.status === 'BELUM_VERIFIKASI') {
+          setError(
+            'Akun Anda terdaftar tetapi belum diverifikasi Operator Kredensial. Silakan menunggu aktivasi akun.',
+          )
+          return
+        }
+      } catch {
+        // fallback: tampilkan pesan umum
+      }
       setError('Email atau kata sandi tidak sesuai. Silakan periksa kembali.')
       return
     }
@@ -119,16 +136,12 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Belum memiliki akun?{' '}
+          <p className="mt-6 border-t pt-4 text-center text-sm text-muted-foreground">
+            Belum punya akun?{' '}
             <Link href="/daftar" className="font-semibold text-primary hover:underline">
-              Daftar di sini
+              Daftar Akun
             </Link>
           </p>
-          <p className="mt-1.5 text-center text-xs text-muted-foreground/70">
-            Pendaftaran akun baru diverifikasi terlebih dahulu oleh Operator Kredensial.
-          </p>
-          <p className="mt-4 text-center text-[10px] text-muted-foreground/70">KREDENS v{APP_VERSI}</p>
         </div>
       </div>
     </div>

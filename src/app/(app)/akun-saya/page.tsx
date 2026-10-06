@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -37,6 +38,7 @@ type Akun = {
 }
 
 export default function AkunSayaPage() {
+  const router = useRouter()
   const [akun, setAkun] = useState<Akun | null>(null)
   const [nama, setNama] = useState('')
   const [telepon, setTelepon] = useState('')
@@ -59,15 +61,28 @@ export default function AkunSayaPage() {
   }, [])
 
   async function saveProfil() {
+    if (nama.trim().length < 3) {
+      toast.error('Nama lengkap wajib diisi (minimal 3 karakter).')
+      return
+    }
     setSavingProfil(true)
     const res = await fetch('/api/akun', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nama, telepon }),
+      body: JSON.stringify({ nama: nama.trim(), telepon: telepon.trim() }),
     })
+    const d = await res.json().catch(() => null)
     setSavingProfil(false)
-    if (res.ok) toast.success('Profil akun diperbarui. Nama pada sesi diperbarui setelah login ulang.')
-    else toast.error('Gagal memperbarui profil')
+    if (res.ok && d) {
+      // Perbarui kartu identitas + nama pada sidebar/header seketika,
+      // tanpa perlu login ulang.
+      setAkun((prev) => (prev ? { ...prev, nama: d.nama, telepon: d.telepon } : prev))
+      setNama(d.nama)
+      toast.success('Profil akun diperbarui. Nama pada header dan sidebar ikut berubah.')
+      router.refresh()
+    } else {
+      toast.error(d?.error ?? 'Gagal memperbarui profil')
+    }
   }
 
   async function savePassword() {

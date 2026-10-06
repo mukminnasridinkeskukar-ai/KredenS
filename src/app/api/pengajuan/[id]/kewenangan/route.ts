@@ -31,6 +31,50 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ error: 'Pengajuan sudah diajukan dan tidak dapat diubah' }, { status: 400 })
 
   const body = await req.json()
+
+  // Mode batch: { items: [{ kodeRef, namaKewenangan, kodeDiminta? }] }
+  // dipakai dialog "Ambil dari Template" untuk menambah banyak item sekaligus.
+  if (Array.isArray(body?.items)) {
+    const items: { kodeRef?: string | null; namaKewenangan?: string }[] = body.items
+    const bersih = items
+      .map((it) => ({
+        kodeRef: it.kodeRef ?? null,
+        nama: String(it.namaKewenangan ?? '').trim(),
+      }))
+      .filter((it) => it.nama.length > 0)
+    if (bersih.length === 0)
+      return NextResponse.json({ error: 'Daftar kewenangan kosong' }, { status: 400 })
+
+    // Lewati kode yang sudah pernah diusulkan pada pengajuan ini (anti duplikat)
+    const ada = await db.kewenanganKlinis.findMany({
+      where: { pengajuanId: id, kodeRef: { not: null } },
+      select: { kodeRef: true },
+    })
+    const kodeAda = new Set(ada.map((a) => a.kodeRef))
+    const baru = bersih.filter((it) => !it.kodeRef || !kodeAda.has(it.kodeRef))
+    if (baru.length === 0)
+      return NextResponse.json(
+        { error: 'Semua item yang dipilih sudah ada dalam daftar usulan' },
+        { status: 400 }
+      )
+
+    let urutan = await db.kewenanganKlinis.count({ where: { pengajuanId: id } })
+    await db.kewenanganKlinis.createMany({
+      data: baru.map((it) => ({
+        pengajuanId: id,
+        urutan: ++urutan,
+        kodeRef: it.kodeRef,
+        namaKewenangan: it.nama,
+        kodeDiminta: String(body.kodeDiminta ?? '1'),
+      })),
+    })
+    const list = await db.kewenanganKlinis.findMany({
+      where: { pengajuanId: id },
+      orderBy: { urutan: 'asc' },
+    })
+    return NextResponse.json(list)
+  }
+
   if (!body.namaKewenangan?.trim())
     return NextResponse.json({ error: 'Nama kewenangan wajib diisi' }, { status: 400 })
   const count = await db.kewenanganKlinis.count({ where: { pengajuanId: id } })

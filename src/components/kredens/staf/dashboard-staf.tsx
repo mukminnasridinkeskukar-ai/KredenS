@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { StatusBadge } from '@/components/kredens/status-badge'
 import { ROLE_LABELS, JENIS_PENGAJUAN_LABELS } from '@/lib/constants'
 import { formatTanggal } from '@/lib/format'
-import { ArrowRight, ClipboardList, HeartPulse, Inbox, UserCheck } from 'lucide-react'
+import { ArrowRight, BookCheck, ClipboardList, HeartPulse, Inbox, UserPlus } from 'lucide-react'
 
 type BarisPengajuan = {
   id: string
@@ -29,13 +29,13 @@ const KONTEKS: Record<
   },
   ASESOR: {
     tugas:
-      'Telaah dan beri kode rekomendasi pada setiap kewenangan klinis yang diusulkan asesi — hanya untuk pengajuan yang menetapkan Anda sebagai salah satu dari tiga asesor penilai.',
+      'Telaah dan beri kode rekomendasi pada setiap kewenangan klinis yang diusulkan asesi selama tahap penilaian tim. Anda hanya menangani pengajuan yang ditugaskan Operator kepada Anda (salah satu dari tiga asesor penilai).',
     statusPerhatian: ['PENILAIAN_TIM'],
     detailHref: (id) => `/penilaian/${id}`,
   },
   MITRA_BESTARI: {
     tugas:
-      'Sebagai mitra bestari, telaah dan beri kode rekomendasi pada setiap kewenangan klinis yang diusulkan asesi — hanya untuk pengajuan yang menetapkan Anda sebagai salah satu dari tiga asesor penilai.',
+      'Sebagai mitra bestari, telaah dan beri kode rekomendasi pada setiap kewenangan klinis yang diusulkan asesi.',
     statusPerhatian: ['PENILAIAN_TIM'],
     detailHref: (id) => `/penilaian/${id}`,
   },
@@ -53,15 +53,22 @@ const KONTEKS: Record<
   },
   PIMPINAN_FASYANKES: {
     tugas:
-      'Terbitkan Surat Penugasan Klinis (SPK) berdasarkan ketetapan kewenangan klinis, lalu tandai proses kredensial selesai.',
+      'Terbitkan Surat Penugasan Klinis (SPK) berdasarkan ketetapan kewenangan klinis, lalu tandai proses kredensial selesai. Verifikasi pula laporan logbook bulanan asesi fasyankes Anda.',
     statusPerhatian: ['KETETAPAN_KADIS', 'SURAT_PENUGASAN'],
     detailHref: (id) => `/pimpinan/${id}`,
   },
   SUPERADMIN: {
     tugas:
-      'Akses penuh: kelola template kewenangan klinis, verifikasi berkas dan akun, kelola jadwal, penilaian, rekomendasi tim, ketetapan Kadis, hingga penerbitan SPK.',
-    statusPerhatian: ['DIAJUKAN', 'VERIFIKASI', 'PENILAIAN_TIM', 'REKOMENDASI_TIM', 'KETETAPAN_KADIS', 'SURAT_PENUGASAN'],
-    detailHref: (id) => `/operator/verifikasi/${id}`,
+      'Pengawasan penuh: seluruh pengajuan pada semua tahap, kelola seluruh akun, dan kelola template kewenangan. Anda juga dapat membuka modul staf mana pun dari menu sidebar.',
+    statusPerhatian: [
+      'DIAJUKAN',
+      'VERIFIKASI',
+      'PENILAIAN_TIM',
+      'REKOMENDASI_TIM',
+      'KETETAPAN_KADIS',
+      'SURAT_PENUGASAN',
+    ],
+    detailHref: (id) => `/semua-data/${id}`,
   },
 }
 
@@ -128,11 +135,13 @@ export function DashboardStaf({
   nama,
   pengajuanList,
   akunMenunggu = 0,
+  logbookMenunggu = 0,
 }: {
   role: string
   nama: string
   pengajuanList: BarisPengajuan[]
   akunMenunggu?: number
+  logbookMenunggu?: number
 }) {
   const ctx = KONTEKS[role]
   const perluTindakan = pengajuanList.filter((p) => ctx.statusPerhatian.includes(p.status))
@@ -180,30 +189,51 @@ export function DashboardStaf({
       </Card>
 
       <div id="antrean" className="space-y-6">
-        {['OPERATOR_KREDENSIAL', 'SUPERADMIN'].includes(role) && (
-          <Card>
-            <CardHeader className="flex-row items-start justify-between space-y-0">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <UserCheck className="h-5 w-5 text-primary" /> Verifikasi Akun
-                </CardTitle>
-                <CardDescription>
-                  Pendaftaran mandiri Asesi, Asesor, dan Pimpinan Fasyankes yang menunggu
-                  persetujuan Anda
-                </CardDescription>
-              </div>
-              <Link
-                href="/operator/akun"
-                className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-              >
-                Buka <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+        {(role === 'PIMPINAN_FASYANKES' || role === 'SUPERADMIN') && logbookMenunggu > 0 && (
+          <Card className="border-amber-200 bg-amber-50/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BookCheck className="h-5 w-5 text-amber-600" /> Logbook Menunggu Verifikasi
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700">
+                  {logbookMenunggu}
+                </span>
+              </CardTitle>
+              <CardDescription>
+                Ada laporan kegiatan bulanan asesi yang menunggu persetujuan pimpinan fasyankes.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold">{akunMenunggu}</p>
-              <p className="text-sm text-muted-foreground">
-                akun menunggu verifikasi
-              </p>
+              <Link
+                href="/pimpinan/logbook"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              >
+                Buka Verifikasi Logbook <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </CardContent>
+          </Card>
+        )}
+        {(role === 'OPERATOR_KREDENSIAL' || role === 'SUPERADMIN') && akunMenunggu > 0 && (
+          <Card className="border-amber-200 bg-amber-50/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-amber-600" /> Pendaftaran Akun Baru
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700">
+                  {akunMenunggu}
+                </span>
+              </CardTitle>
+              <CardDescription>
+                Ada pendaftaran akun mandiri yang menunggu verifikasi. Akun baru tidak dapat
+                masuk sebelum diaktifkan.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link
+                href={role === 'SUPERADMIN' ? '/kelola-akun' : '/operator/akun'}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+              >
+                {role === 'SUPERADMIN' ? 'Buka Kelola Akun' : 'Buka Verifikasi Akun'}{' '}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </CardContent>
           </Card>
         )}

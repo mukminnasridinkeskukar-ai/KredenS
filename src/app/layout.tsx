@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 
-// Catatan: font tidak lagi diunduh dari Google saat build (next/font/google).
-// Pengunduhan font eksternal pada tahap build sering gagal di Vercel
-// (rate-limit/blokir jaringan) sehingga Build Failed. Seluruh definisi font
-// kini berupa tumpukan font sistem pada globals.css (--font-geist-sans/mono),
-// sehingga build selalu berjalan tanpa akses internet ke pihak ketiga.
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
   title: "KREDENS — Kredensial Tenaga Medis & Kesehatan Kutai Kartanegara",
@@ -23,7 +28,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="antialiased bg-background text-foreground">
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
+      >
         {children}
         <Toaster position="top-center" richColors closeButton />
       </body>

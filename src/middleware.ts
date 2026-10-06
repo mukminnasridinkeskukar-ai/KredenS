@@ -13,5 +13,8 @@ export const config = {
     '/spk-rkk/:path*',
     '/jadwal-kredensial/:path*',
     '/akun-saya/:path*',
+    '/template-kewenangan/:path*',
+    '/kelola-akun/:path*',
+    '/semua-data/:path*',
   ],
 }

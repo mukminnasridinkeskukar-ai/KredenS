@@ -3,15 +3,6 @@
 // ============================================================
 
 export const APP_NAME = 'KREDENS'
-/**
- * Versi aplikasi — tampil di sidebar & halaman login.
- * Naikkan setiap batch fitur agar mudah memastikan build yang
- * berjalan di Vercel sudah memuat perubahan terbaru.
- * 1.0 = rilis produksi pertama: tanpa info akun demo, pendaftaran
- *       + verifikasi akun, template kewenangan klinis per profesi,
- *       unggah massal oleh superadmin.
- */
-export const APP_VERSI = '1.0'
 export const APP_FULL_NAME =
   'Tata Kelola Kredensial Tenaga Medis dan Tenaga Kesehatan Kabupaten Kutai Kartanegara'
 
@@ -37,9 +28,6 @@ export const ROLE_LABELS: Record<string, string> = {
   KEPALA_DINAS_KESEHATAN: 'Kepala Dinas Kesehatan',
   SUPERADMIN: 'Superadmin',
 }
-
-/** Role yang boleh mendaftar sendiri (akan diverifikasi operator). */
-export const ROLE_DAFTAR_MANDIRI = ['ASESI', 'ASESOR', 'PIMPINAN_FASYANKES'] as const
 
 export const PENGAJUAN_STATUS = [
   'DRAFT',
@@ -120,6 +108,45 @@ export const JENIS_PENGAJUAN_LABELS: Record<string, string> = {
   REKREDENSIAL: 'Rekredensial',
 }
 
+// ============ LOGBOOK KEWENANGAN KLINIS ============
+export const LOGBOOK_STATUS: Record<string, string> = {
+  DRAFT: 'Draf',
+  DIAJUKAN: 'Menunggu Verifikasi',
+  DIVERIFIKASI: 'Terverifikasi',
+  REVISI: 'Perlu Perbaikan',
+}
+
+export const LOGBOOK_STATUS_COLORS: Record<string, string> = {
+  DRAFT: 'bg-slate-100 text-slate-700 border-slate-200',
+  DIAJUKAN: 'bg-amber-50 text-amber-700 border-amber-200',
+  DIVERIFIKASI: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  REVISI: 'bg-red-50 text-red-700 border-red-200',
+}
+
+export const NAMA_BULAN = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+] as const
+
+// Pengajuan hanya dianggap punya logbook setelah tim kredensial
+// menetapkan rekomendasi kewenangan (tahap REKOMENDASI_TIM ke atas).
+export const STATUS_LOGBOOK_SIAP = [
+  'REKOMENDASI_TIM',
+  'KETETAPAN_KADIS',
+  'SURAT_PENUGASAN',
+  'SELESAI',
+] as const
+
 export const JADWAL_TAHAP: Record<string, string> = {
   TELAAH_BERKAS: 'Telaah Berkas',
   ASESMEN: 'Asesmen',
@@ -162,18 +189,7 @@ export const STATUS_KEPEGAWAIAN = [
 
 export const JENIS_KELAMIN = ['Laki-laki', 'Perempuan'] as const
 
-// Daftar kode kewenangan klinis (contoh terdaftar; kelola via Dinkes)
-export const DAFTAR_KEWENANGAN_REF = [
-  { kode: 'MED-001', nama: 'Penanganan kasus emergensi dasar (BHD)' },
-  { kode: 'MED-002', nama: 'Diagnosis dan tata laksana hipertensi' },
-  { kode: 'MED-003', nama: 'Diagnosis dan tata laksana diabetes melitus tipe 2' },
-  { kode: 'MED-004', nama: 'Tata laksana penyakit iskepada jantung' },
-  { kode: 'MED-005', nama: 'Asma dan penyakit paru obstruktif kronis' },
-  { kode: 'MED-006', nama: 'Pelayanan kesehatan ibu hamil standar' },
-  { kode: 'MED-007', nama: 'Pelayanan persalinan normal (APN)' },
-  { kode: 'MED-008', nama: 'Pelayanan kesehatan bayi dan anak standar' },
-  { kode: 'MED-009', nama: 'Deteksi dini dan tata laksana TBC' },
-  { kode: 'MED-010', nama: 'Perawatan luka dan perawatan luka kronis' },
-  { kode: 'MED-011', nama: 'Pelayanan kesehatan jiwa tingkat pertama' },
-  { kode: 'MED-012', nama: 'Pelayanan kedokteran gigi dasar (odontektomi)' },
-]
+// Daftar kewenangan klinis per profesi kini memakai template standar Dinkes
+// (tabel KewenanganTemplate — sumber: RINCIAN KEWENANGAN KLINIS REVISI BARU).
+// Diakses via GET /api/kewenangan-template (otomatis sesuai jenisProfesi
+// pada Riwayat Hidup asesi).

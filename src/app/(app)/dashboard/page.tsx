@@ -10,6 +10,7 @@ export default async function DashboardPage() {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) redirect('/login')
 
+  // Superadmin: panel staf lengkap dengan seluruh data + kartu kelola akun
   if (session.user.role !== 'ASESI') {
     const modulSiap = [
       'OPERATOR_KREDENSIAL',
@@ -24,31 +25,47 @@ export default async function DashboardPage() {
       return <DashboardPlaceholder role={session.user.role} nama={session.user.name ?? ''} />
     }
 
-    // Asesor & mitra bestari hanya melihat pengajuan yang menetapkan mereka
-    // sebagai salah satu dari tiga asesor penilai.
-    const hanyaDitetapkan = ['ASESOR', 'MITRA_BESTARI'].includes(session.user.role)
     const pengajuanList = await db.pengajuan.findMany({
-      where: hanyaDitetapkan
-        ? { asesorDitetapkan: { some: { asesorId: session.user.id } } }
-        : undefined,
       orderBy: { updatedAt: 'desc' },
       include: {
         user: { select: { nama: true, nip: true } },
         kewenangan: true,
       },
+      // Asesor hanya mengerjakan pengajuan yang ditugaskan Operator kepadanya
+      // (salah satu dari tepat tiga asesor penilai).
+      ...(session.user.role === 'ASESOR'
+        ? { where: { penugasanAsesor: { some: { asesorId: session.user.id } } } }
+        : {}),
     })
-    // Antrean verifikasi akun — relevan untuk operator & superadmin
-    const akunMenunggu = ['OPERATOR_KREDENSIAL', 'SUPERADMIN'].includes(session.user.role)
-        ? await db.user.count({
-            where: { statusAkun: 'PENDING', role: { in: ['ASESI', 'ASESOR', 'PIMPINAN_FASYANKES'] } },
-          })
+    const akunMenunggu =
+      session.user.role === 'OPERATOR_KREDENSIAL' || session.user.role === 'SUPERADMIN'
+        ? await db.user.count({ where: { isActive: false } })
         : 0
+    // Logbook bulanan yang menunggu verifikasi pimpinan fasyankes
+    // (pimpinan hanya menerima laporan asesi fasyankesnya sendiri).
+    let logbookMenunggu = 0
+    if (session.user.role === 'PIMPINAN_FASYANKES' || session.user.role === 'SUPERADMIN') {
+      const me = await db.user.findUnique({
+        where: { id: session.user.id },
+        select: { instansi: true },
+      })
+      const instansi = me?.instansi?.trim()
+      logbookMenunggu = await db.logbookBulanan.count({
+        where: {
+          status: 'DIAJUKAN',
+          ...(session.user.role === 'PIMPINAN_FASYANKES' && instansi
+            ? { pengajuan: { fasyankes: instansi } }
+            : {}),
+        },
+      })
+    }
     return (
       <DashboardStaf
         role={session.user.role}
         nama={session.user.name ?? ''}
         pengajuanList={pengajuanList}
         akunMenunggu={akunMenunggu}
+        logbookMenunggu={logbookMenunggu}
       />
     )
   }

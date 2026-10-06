@@ -22,11 +22,12 @@ import {
   FileCheck,
   ListChecks,
   FileBadge,
-  UserCheck,
-  BookOpenCheck,
+  UserPlus,
+  Database,
+  NotebookPen,
+  BookCheck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { APP_VERSI } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -37,6 +38,7 @@ import { APP_NAME, APP_FULL_NAME, ROLE_LABELS } from '@/lib/constants'
 
 type NavItem = { label: string; href: string; icon: React.ElementType }
 type NavGroup = { label: string; icon: React.ElementType; items: NavItem[] }
+type NavEntry = NavItem | NavGroup
 
 const ASESI_MAIN_NAV: (NavItem | NavGroup)[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -72,13 +74,14 @@ const ASESI_MAIN_NAV: (NavItem | NavGroup)[] = [
     ],
   },
   { label: 'Jadwal Kredensial', href: '/jadwal-kredensial', icon: CalendarDays },
+  { label: 'Logbook', href: '/logbook', icon: NotebookPen },
 ]
 
-const NON_ASESI_NAV: Record<string, (NavItem | NavGroup)[]> = {
+const NON_ASESI_NAV: Record<string, NavEntry[]> = {
   OPERATOR_KREDENSIAL: [
     { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { label: 'Verifikasi Berkas', href: '/operator/verifikasi', icon: FolderOpen },
-    { label: 'Verifikasi Akun', href: '/operator/akun', icon: UserCheck },
+    { label: 'Verifikasi Akun', href: '/operator/akun', icon: UserPlus },
     { label: 'Kelola Jadwal', href: '/operator/jadwal', icon: CalendarDays },
   ],
   ASESOR: [
@@ -100,29 +103,32 @@ const NON_ASESI_NAV: Record<string, (NavItem | NavGroup)[]> = {
   PIMPINAN_FASYANKES: [
     { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { label: 'Surat Penugasan Klinis', href: '/pimpinan', icon: ClipboardSignature },
+    { label: 'Verifikasi Logbook', href: '/pimpinan/logbook', icon: BookCheck },
   ],
   SUPERADMIN: [
     { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { label: 'Template Kewenangan', href: '/superadmin/template', icon: BookOpenCheck },
     {
-      label: 'Verifikasi Operator',
-      icon: FolderOpen,
+      label: 'Data & Akun',
+      icon: Database,
+      items: [
+        { label: 'Semua Pengajuan', href: '/semua-data', icon: FolderOpen },
+        { label: 'Kelola Akun', href: '/kelola-akun', icon: UserPlus },
+        { label: 'Template Kewenangan', href: '/template-kewenangan', icon: ListChecks },
+      ],
+    },
+    {
+      label: 'Akses Modul Staf',
+      icon: ShieldCheck,
       items: [
         { label: 'Verifikasi Berkas', href: '/operator/verifikasi', icon: FolderOpen },
-        { label: 'Verifikasi Akun', href: '/operator/akun', icon: UserCheck },
+        { label: 'Penilaian Kewenangan', href: '/penilaian', icon: ListChecks },
+        { label: 'Rekomendasi Tim', href: '/ketua-tim', icon: FileCheck },
+        { label: 'Rekomendasi & Ketetapan', href: '/kadis', icon: FileBadge },
+        { label: 'Surat Penugasan Klinis', href: '/pimpinan', icon: ClipboardSignature },
+        { label: 'Verifikasi Logbook', href: '/pimpinan/logbook', icon: BookCheck },
         { label: 'Kelola Jadwal', href: '/operator/jadwal', icon: CalendarDays },
       ],
     },
-    {
-      label: 'Penilaian & Rekomendasi',
-      icon: ListChecks,
-      items: [
-        { label: 'Penilaian Kewenangan', href: '/penilaian', icon: ListChecks },
-        { label: 'Rekomendasi Tim', href: '/ketua-tim', icon: ShieldCheck },
-        { label: 'Rekomendasi & Ketetapan', href: '/kadis', icon: FileBadge },
-      ],
-    },
-    { label: 'Surat Penugasan Klinis', href: '/pimpinan', icon: ClipboardSignature },
   ],
 }
 
@@ -245,7 +251,6 @@ function SidebarContent({
           <Lock className="h-3 w-3" />
           {userEmail}
         </p>
-        <p className="px-3 pt-1 text-[10px] text-muted-foreground/70">KREDENS v{APP_VERSI}</p>
       </div>
     </div>
   )

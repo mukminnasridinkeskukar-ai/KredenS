@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requirePageRole } from '@/lib/role-guard'
-import { DetailStaf, RiwayatStaf } from '@/components/kredens/staf/detail-staf'
+import { DetailStaf, RiwayatStaf, KartuAsesorPenilai } from '@/components/kredens/staf/detail-staf'
 import { KewenanganEditor } from '@/components/kredens/staf/kewenangan-editor'
-import { AsesorDitetapkanPanel } from '@/components/kredens/staf/asesor-ditetapkan-panel'
 
 export default async function PenilaianDetailPage({
   params,
@@ -20,18 +19,20 @@ export default async function PenilaianDetailPage({
       formulir: true,
       kewenangan: { orderBy: { urutan: 'asc' } },
       riwayat: { orderBy: { createdAt: 'asc' } },
-      asesorDitetapkan: {
+      penugasanAsesor: {
         orderBy: { createdAt: 'asc' },
-        include: { asesor: { select: { nama: true, jabatan: true, role: true } } },
+        include: {
+          asesor: { select: { id: true, nama: true, email: true, jabatan: true, instansi: true } },
+        },
       },
     },
   })
   if (!p) notFound()
 
-  // Hanya tiga asesor yang ditetapkan operator dapat membuka lembar penilaian;
-  // SUPERADMIN memiliki akses penuh ke semua lembar penilaian.
-  const ditugaskan = p.asesorDitetapkan.some((d) => d.asesorId === user.id)
-  if (!ditugaskan && user.role !== 'SUPERADMIN') notFound()
+  // Asesor hanya boleh membuka lembar penilaian pengajuan yang ditugaskan
+  // kepadanya (salah satu dari tepat tiga asesor yang ditetapkan Operator).
+  const ditugaskan = p.penugasanAsesor.some((t) => t.asesorId === user.id)
+  if (user.role === 'ASESOR' && !ditugaskan) notFound()
 
   const bisaEdit = p.status === 'PENILAIAN_TIM'
 
@@ -47,7 +48,7 @@ export default async function PenilaianDetailPage({
       </div>
 
       <DetailStaf p={p} />
-      <AsesorDitetapkanPanel ditetapkan={p.asesorDitetapkan} userId={user.id} />
+      <KartuAsesorPenilai penugasan={p.penugasanAsesor} />
       <KewenanganEditor pengajuanId={p.id} baris={p.kewenangan} bisaEdit={bisaEdit} />
       <RiwayatStaf riwayat={p.riwayat} />
     </div>

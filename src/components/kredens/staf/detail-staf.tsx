@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { StatusBadge } from '@/components/kredens/status-badge'
 import { formatTanggal } from '@/lib/format'
 import { JENIS_PENGAJUAN_LABELS, KODE_DIMINTA, KODE_REKOMENDASI } from '@/lib/constants'
-import { ArrowLeft, CalendarDays, MapPin, User } from 'lucide-react'
+import { ArrowLeft, CalendarDays, MapPin, User, Users } from 'lucide-react'
 
 type PengajuanDetail = {
   id: string
@@ -172,6 +172,56 @@ export function DetailStaf({ p }: { p: PengajuanDetail }) {
         </Link>
       </p>
     </>
+  )
+}
+
+/** Kartu daftar tiga asesor penilai yang ditetapkan Operator saat verifikasi lolos. */
+export function KartuAsesorPenilai({
+  penugasan,
+}: {
+  penugasan: {
+    id: string
+    ditetapkanOleh: string | null
+    createdAt: Date
+    asesor: { id: string; nama: string; email: string; jabatan?: string | null; instansi?: string | null }
+  }[]
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" /> Asesor Penilai yang Ditugaskan
+        </CardTitle>
+        <CardDescription>
+          Ditetapkan Operator saat berkas dinyatakan lengkap — hanya tiga asesor berikut yang dapat
+          melakukan penilaian.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {penugasan.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Belum ada asesor yang ditugaskan (pengajuan belum lolos verifikasi).
+          </p>
+        ) : (
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {penugasan.map((t, i) => (
+              <li key={t.id} className="rounded-xl border p-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                    {i + 1}
+                  </span>
+                  <p className="text-sm font-semibold leading-tight">{t.asesor.nama}</p>
+                </div>
+                <p className="mt-2 truncate text-xs text-muted-foreground">
+                  {t.asesor.jabatan || 'Asesor Kredensial'}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">{t.asesor.email}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

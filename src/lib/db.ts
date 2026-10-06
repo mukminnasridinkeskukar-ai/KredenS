@@ -6,8 +6,9 @@ const globalForPrisma = globalThis as unknown as {
 
 export const db =
   globalForPrisma.prisma ??
-  new PrismaClient({
-    log: ['query'],
-  })
+  new PrismaClient(
+    // Log kueri SQL hanya di lingkungan pengembangan — log produksi tetap bersih.
+    process.env.NODE_ENV === 'production' ? undefined : { log: ['query'] },
+  )
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db

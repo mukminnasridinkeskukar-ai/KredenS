@@ -8,16 +8,16 @@ Platform satu pintu untuk mengelola proses kredensialing tenaga medis dan tenaga
 
 ## Fitur
 
-### Multi-role (7 jenis akun)
+### Multi-role (7 jenis akun — semuanya berfungsi penuh)
 | Akun | Status Modul |
 |------|--------------|
 | **Asesi** (tenaga medis/kesehatan pengusul) | Lengkap — siap dipakai |
-| Asesor | Placeholder — dikembangkan pada fase berikutnya |
-| Operator Kredensial | Placeholder — dikembangkan pada fase berikutnya |
-| Ketua Tim Kredensial | Placeholder — dikembangkan pada fase berikutnya |
-| Mitra Bestari | Placeholder — dikembangkan pada fase berikutnya |
-| Pimpinan Fasyankes | Placeholder — dikembangkan pada fase berikutnya |
-| Kepala Dinas Kesehatan | Placeholder — dikembangkan pada fase berikutnya |
+| Operator Kredensial | Lengkap — verifikasi berkas & kelola jadwal |
+| Asesor | Lengkap — penilaian kewenangan klinis |
+| Mitra Bestari | Lengkap — penilaian kewenangan klinis |
+| Ketua Tim Kredensial | Lengkap — rekomendasi tim |
+| Kepala Dinas Kesehatan | Lengkap — rekomendasi & ketetapan kadis |
+| Pimpinan Fasyankes | Lengkap — penerbitan SPK |
 
 ### Modul Akun Asesi
 - **Dashboard** — ringkasan status pengajuan, kelengkapan biodata, dan jadwal terdekat.
@@ -35,6 +35,27 @@ Platform satu pintu untuk mengelola proses kredensialing tenaga medis dan tenaga
   - *Rincian Kewenangan Klinis* — RKK final (kewenangan disetujui penuh / dengan supervisi).
 - **Jadwal Kredensial** — agenda telaah berkas, asesmen, penilaian lapangan, dst.
 - **Akun Saya** (menu terpisah di bagian bawah sidebar) — profil dan keamanan (ganti kata sandi, keluar).
+- **Cetak/PDF** — tombol cetak pada seluruh dokumen read-only (via dialog cetak browser → simpan sebagai PDF).
+
+### Modul Staf (6 peran lain)
+Setiap peran melihat dashboard antrean "Perlu Tindakan Anda" sesuai tahap pengajuan:
+- **Operator Kredensial** — *Verifikasi Berkas*: periksa kelengkapan biodata & formulir asesi, lolos/teruskan/kembalikan ke draf; *Verifikasi Akun*: aktifkan atau tolak pendaftaran akun mandiri; *Kelola Jadwal*: buat, ubah, hapus agenda kredensialing.
+- **Asesor & Mitra Bestari** — *Penilaian Kewenangan*: beri kode rekomendasi 1–4 per kewenangan klinis usulan asesi.
+- **Ketua Tim Kredensial** — *Rekomendasi Tim*: simpulan penilaian, isi rekomendasi (validasi: seluruh kewenangan wajib dinilai), teruskan ke Kadis.
+- **Kepala Dinas Kesehatan** — *Rekomendasi & Ketetapan*: terbitkan surat rekomendasi (nomor, tanggal, lampiran ketetapan kewenangan).
+- **Pimpinan Fasyankes** — *Surat Penugasan Klinis*: terbitkan SPK dan tandai selesai.
+
+Semua transisi status divalidasi per peran + status sumber di server (API guard), sehingga alur tidak bisa dilompati.
+
+### Pendaftaran Akun Mandiri
+- Halaman publik **`/daftar`** (tautan dari halaman login) — pendaftar memilih peran:
+  **Asesi**, **Asesor**, atau **Pimpinan Fasyankes**.
+- Akun baru berstatus **Menunggu Verifikasi** dan belum bisa dipakai masuk.
+- **Operator Kredensial** memverifikasi lewat menu **Verifikasi Akun**: mengaktifkan
+  (akun langsung bisa dipakai) atau menghapus (menolak pendaftaran).
+- Percobaan login akun yang belum diverifikasi menampilkan pesan yang jelas,
+  bukan sekadar "email/sandi salah".
+- Kartu pengingat muncul di dashboard operator saat ada pendaftaran menunggu.
 
 ## Tumpuan Teknologi
 - **Next.js 16** (App Router) + **TypeScript**
@@ -72,6 +93,7 @@ bun run dev
 | ketuatim@kredens.go.id | Ketua Tim Kredensial |
 | mitra@kredens.go.id | Mitra Bestari |
 | pimpinan@kredens.go.id | Pimpinan Fasyankes |
+| calon.asesor@kredens.go.id | Calon asesor — contoh pendaftaran mandiri, status **Menunggu Verifikasi** (masuk sebagai operator untuk mengaktifkannya) |
 | kadis@kredens.go.id | Kepala Dinas Kesehatan |
 
 Kata sandi seluruh akun demo: **kredens123**
@@ -84,15 +106,9 @@ Kata sandi seluruh akun demo: **kredens123**
 1. Daftar/masuk ke [neon.tech](https://neon.tech) → **Create Project** (pilih region terdekat, mis. Singapore).
 2. Buka **Dashboard → Connection Details**, salin *connection string* berformat:
    `postgresql://USER:PASSWORD@EP-HOST/DBNAME?sslmode=require`
-3. Dorong skema Prisma (varian PostgreSQL) ke Neon dari komputer Anda:
-   ```bash
-   # gunakan schema.postgres.prisma dengan DATABASE_URL dari Neon
-   DATABASE_URL="postgresql://..." bun run db:push:pg
-   # (opsional) isi data demo awal:
-   DATABASE_URL="postgresql://..." bun run seed
-   ```
-   > Catatan: `scripts/seed.ts` cocok untuk kedua provider (SQLite/PostgreSQL).
-   > Alternatif tanpa bun: `npx tsx scripts/seed.ts`.
+3. Tidak perlu mengisi data secara manual — langkah **Auto-setup** di bawah yang menyiapkannya.
+   (Alternatif manual dari komputer ber-Node.js:
+   `DATABASE_URL="postgresql://..." bun run db:push:pg && DATABASE_URL="postgresql://..." bun run seed`)
 
 ### 2. Push Proyek ke GitHub
 ```bash
@@ -115,7 +131,16 @@ git push -u origin main
    | `NEXTAUTH_URL` | `https://<nama-project>.vercel.app` |
 4. **Deploy**.
 
-### 4. Selesai
+### 4. Auto-setup Database (sekali saja setelah deploy)
+Buka **`https://<nama-project>.vercel.app/api/setup`** satu kali di browser.
+Endpoint ini otomatis:
+1. Membuat seluruh tabel (DDL PostgreSQL, idempoten — aman dibuka ulang).
+2. Mengisi 7 akun demo + data contoh bila database masih kosong.
+
+Hasil `"ok": true` berarti database siap. Selain itu, **percobaan login pertama**
+juga memicu setup yang sama (agak lambat ±10–30 detik pada percobaan pertama — normal).
+
+### 5. Selesai
 Aplikasi aktif di `https://<nama-project>.vercel.app`. Setiap `git push` ke `main` akan memicu deploy ulang otomatis.
 
 ### Cara kerja pemilihan skema Prisma (otomatis)
@@ -140,7 +165,7 @@ prisma/
   schema.prisma                # skema SQLite (pratinjau lokal)
   schema.postgres.prisma       # skema PostgreSQL (Neon produksi)
 scripts/
-  seed.ts                      # data demo 7 akun + contoh pengajuan
+  seed.ts                      # seed manual lokal (memanggil src/lib/seed-demo.ts)
 src/
   app/
     login/                     # halaman masuk
@@ -152,15 +177,30 @@ src/
       spk-rkk/                 # surat penugasan klinis, RKK final (read-only)
       jadwal-kredensial/       # agenda kredensialing
       akun-saya/               # profil & keamanan
-    api/                       # REST API (auth, biodata, pengajuan, jadwal, akun)
-  components/kredens/          # AppShell, dashboard, badge, komponen read-only
-  lib/                         # auth, db, constants, password, format
+      operator/                # verifikasi berkas + kelola jadwal
+      penilaian/               # penilaian kewenangan (asesor & mitra bestari)
+      ketua-tim/               # rekomendasi tim
+      kadis/                   # rekomendasi & ketetapan kadis
+      pimpinan/                # surat penugasan klinis (SPK)
+    api/                       # REST API (auth, biodata, pengajuan, jadwal, akun, staf, setup)
+  components/kredens/          # AppShell, dashboard, badge, read-only, komponen staf
+  lib/                         # auth, db, constants, password, format, role-guard
+  lib/bootstrap.ts             # auto-setup database produksi (tabel + data demo)
+  lib/seed-demo.ts             # sumber data demo (dipakai seed & bootstrap)
 ```
 
-## Alur Pengembangan Berikutnya ( fase 2+)
-- Modul Operator Kredensial: verifikasi berkas, penjadwalan, penerbitan dokumen.
-- Modul Asesor & Mitra Bestari: pengisian kode rekomendasi per kewenangan.
-- Modul Ketua Tim: simpulan rekomendasi & penetapan.
-- Modul Pimpinan Fasyankes: penerbitan SPK.
-- Modul Kepala Dinas: surat rekomendasi & ketetapan.
-- Unduh PDF per lembar dokumen (mengikuti format template Excel).
+## Alur Kredensialing End-to-End (8 tahap)
+```
+DRAF → DIAJUKAN → VERIFIKASI OPERATOR → PENILAIAN TIM → REKOMENDASI TIM
+     → REKOMENDASI KADIS → KETETAPAN KADIS → SURAT PENUGASAN (SPK) → SELESAI
+```
+| Tahap | Pelaksana | Aksi |
+|-------|-----------|------|
+| Draf → Diajukan | Asesi | Mengajukan pengajuan dari halaman Pengajuan |
+| Verifikasi | Operator Kredensial | Memeriksa berkas; lolos → lanjut, tidak lengkap → kembali ke draf |
+| Penilaian | Asesor + Mitra Bestari | Memberi kode rekomendasi 1–4 per kewenangan |
+| Rekomendasi Tim | Ketua Tim | Menyusun kesimpulan & meneruskan |
+| Rekomendasi & Ketetapan | Kepala Dinas | Menerbitkan surat rekomendasi + lampiran ketetapan |
+| Surat Penugasan | Pimpinan Fasyankes | Menerbitkan SPK; status menjadi SELESAI |
+
+Data demo mencakup satu pengajuan **SELESAI** (KR-2025-1001), satu **REKREDENSIAL** draf (KR-2026-1002), dan satu pengajuan pada tahap **PENILAIAN TIM** (KR-2026-1003) agar seluruh peran dapat langsung diuji.

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireSession } from '@/lib/api-guard'
-import { requireApiRole, ROLE_ASESOR_PENILAI } from '@/lib/role-guard'
-
-const JUMLAH_ASESOR_WAJIB = 3
+import { requireApiRole } from '@/lib/role-guard'
 
 // GET /api/staf/pengajuan — daftar seluruh pengajuan (semua asesi) untuk staf
 export async function GET() {
@@ -48,12 +46,6 @@ const TRANSISI: Record<
     roles: ['OPERATOR_KREDENSIAL'],
     dari: ['DIAJUKAN', 'VERIFIKASI'],
   },
-  TETAPKAN_ASESOR: {
-    status: 'PENILAIAN_TIM',
-    keterangan: 'Penetapan/penyesuaian tiga asesor penilai',
-    roles: ['OPERATOR_KREDENSIAL'],
-    dari: ['PENILAIAN_TIM'],
-  },
   TANDAI_SELESAI: {
     status: 'SELESAI',
     keterangan: 'Proses kredensial dinyatakan selesai',
@@ -78,6 +70,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'pengajuanId wajib diisi' }, { status: 400 })
   }
 
+  // Aksi "lolos verifikasi" wajib menetapkan tepat tiga asesor penilai.
+  let asesorTerpilih: { id: string; nama: string }[] = []
+  if (aksi === 'VERIFIKASI_LANJUT') {
+    const ids: unknown = body?.asesorIds
+    if (!Array.isArray(ids) || ids.length !== 3) {
+      return NextResponse.json(
+        { error: 'Tetapkan tepat tiga asesor penilai sebelum meneruskan pengajuan.' },
+        { status: 400 }
+      )
+    }
+    const idUnik = [...new Set(ids.map((v) => String(v ?? '').trim()).filter(Boolean))]
+    if (idUnik.length !== 3) {
+      return NextResponse.json(
+        { error: 'Tiga asesor penilai harus berbeda satu sama lain.' },
+        { status: 400 }
+      )
+    }
+    const ditemukan = await db.user.findMany({
+      where: { id: { in: idUnik }, role: 'ASESOR', isActive: true },
+      select: { id: true, nama: true },
+    })
+    if (ditemukan.length !== 3) {
+      return NextResponse.json(
+        { error: 'Ada asesor yang tidak ditemukan, bukan berperan asesor, atau tidak aktif.' },
+        { status: 400 }
+      )
+    }
+    // pertahankan urutan pilihan operator
+    asesorTerpilih = idUnik.map((id) => ditemukan.find((u) => u.id === id)!)
+  }
+
   const pengajuan = await db.pengajuan.findUnique({
     where: { id: pengajuanId },
     include: { user: { select: { nama: true } } },
@@ -98,59 +121,17 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // VERIFIKASI_LANJUT & TETAPKAN_ASESOR wajib menetapkan tepat 3 asesor penilai.
-  const butuhAsesor = aksi === 'VERIFIKASI_LANJUT' || aksi === 'TETAPKAN_ASESOR'
-  let asesorBaru: { id: string; nama: string }[] = []
-  if (butuhAsesor) {
-    const ids: unknown = body?.asesorIds
-    if (
-      !Array.isArray(ids) ||
-      ids.length !== JUMLAH_ASESOR_WAJIB ||
-      new Set(ids as string[]).size !== JUMLAH_ASESOR_WAJIB ||
-      (ids as unknown[]).some((v) => typeof v !== 'string' || !v.trim())
-    ) {
-      return NextResponse.json(
-        {
-          error: `Tetapkan tepat ${JUMLAH_ASESOR_WAJIB} asesor penilai (pilih ${JUMLAH_ASESOR_WAJIB} orang yang berbeda)`,
-        },
-        { status: 400 }
-      )
-    }
-    const unik = [...new Set(ids as string[])]
-    const found = await db.user.findMany({ where: { id: { in: unik } } })
-    const hilang = unik.filter((id) => !found.some((u) => u.id === id))
-    if (hilang.length > 0) {
-      return NextResponse.json(
-        { error: 'Ada asesor yang tidak ditemukan — muat ulang daftar lalu coba lagi' },
-        { status: 400 }
-      )
-    }
-    const tidakValid = found.filter(
-      (u) => !ROLE_ASESOR_PENILAI.includes(u.role) || !u.isActive
-    )
-    if (tidakValid.length > 0) {
-      return NextResponse.json(
-        {
-          error: `Bukan asesor aktif: ${tidakValid.map((u) => u.nama).join(', ')}`,
-        },
-        { status: 400 }
-      )
-    }
-    asesorBaru = found.map((u) => ({ id: u.id, nama: u.nama }))
-  }
-
-  const namaAsesor = asesorBaru.map((a) => a.nama).join('; ')
-  const keterangan = butuhAsesor
-    ? aksi === 'VERIFIKASI_LANJUT'
-      ? `Berkas diverifikasi operator, dinyatakan lengkap — ditetapkan tiga asesor penilai: ${namaAsesor}`
-      : `Penetapan/penyesuaian tiga asesor penilai: ${namaAsesor}`
-    : t.keterangan
+  const keterangan =
+    aksi === 'VERIFIKASI_LANJUT' && asesorTerpilih.length === 3
+      ? `${t.keterangan} — Asesor penilai: ${asesorTerpilih.map((a) => a.nama).join(', ')}`
+      : t.keterangan
 
   const updated = await db.$transaction(async (tx) => {
-    if (butuhAsesor) {
-      await tx.asesorDitetapkan.deleteMany({ where: { pengajuanId } })
-      await tx.asesorDitetapkan.createMany({
-        data: asesorBaru.map((a) => ({
+    if (aksi === 'VERIFIKASI_LANJUT') {
+      // Ganti penugasan lama (idempoten) — hanya tiga asesor terpilih yang berhak menilai.
+      await tx.penugasanAsesor.deleteMany({ where: { pengajuanId } })
+      await tx.penugasanAsesor.createMany({
+        data: asesorTerpilih.map((a) => ({
           pengajuanId,
           asesorId: a.id,
           ditetapkanOleh: guard.user.name,

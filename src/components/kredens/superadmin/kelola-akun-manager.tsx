@@ -1,0 +1,623 @@
+'use client'
+
+import { useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import {
+  BadgeCheck,
+  Copy,
+  KeyRound,
+  Loader2,
+  Search,
+  ShieldQuestion,
+  Trash2,
+  UserCog,
+  UserMinus,
+  UserPen,
+  Users,
+  UserX,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { ROLES, ROLE_LABELS } from '@/lib/constants'
+import { formatTanggal } from '@/lib/format'
+
+export type BarisAkun = {
+  id: string
+  nama: string
+  email: string
+  role: string
+  nip: string | null
+  jabatan: string | null
+  instansi: string | null
+  telepon: string | null
+  isActive: boolean
+  createdAt: Date | string
+  _count: { pengajuan: number }
+}
+
+type HasilSandi = { nama: string; email: string; sandi: string }
+
+function BadgeStatus({ aktif }: { aktif: boolean }) {
+  return aktif ? (
+    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+      <BadgeCheck className="h-3.5 w-3.5" /> Aktif
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+      <ShieldQuestion className="h-3.5 w-3.5" /> Menunggu Verifikasi
+    </span>
+  )
+}
+
+export function KelolaAkunManager({
+  daftar,
+  selfId,
+}: {
+  daftar: BarisAkun[]
+  selfId: string
+}) {
+  const router = useRouter()
+  const [sementara, mulai] = useTransition()
+  const [kueri, setKueri] = useState('')
+
+  const [nonaktifId, setNonaktifId] = useState<string | null>(null)
+  const [hapusId, setHapusId] = useState<string | null>(null)
+
+  const [peranTarget, setPeranTarget] = useState<BarisAkun | null>(null)
+  const [peranBaru, setPeranBaru] = useState('')
+
+  const [dataTarget, setDataTarget] = useState<BarisAkun | null>(null)
+  const [form, setForm] = useState({ nama: '', nip: '', jabatan: '', instansi: '', telepon: '' })
+
+  const [resetTarget, setResetTarget] = useState<BarisAkun | null>(null)
+  const [sandiKustom, setSandiKustom] = useState('')
+  const [hasilSandi, setHasilSandi] = useState<HasilSandi | null>(null)
+
+  const terfilter = useMemo(() => {
+    const q = kueri.trim().toLowerCase()
+    if (!q) return daftar
+    return daftar.filter((u) =>
+      [u.nama, u.email, u.role, u.jabatan ?? '', u.instansi ?? '', u.nip ?? '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    )
+  }, [daftar, kueri])
+
+  const menunggu = terfilter.filter((u) => !u.isActive)
+  const aktif = terfilter.filter((u) => u.isActive)
+
+  const statistik = {
+    total: daftar.length,
+    menunggu: daftar.filter((u) => !u.isActive).length,
+    superadmin: daftar.filter((u) => u.role === 'SUPERADMIN').length,
+    peranTerpakai: new Set(daftar.map((u) => u.role)).size,
+  }
+
+  async function kirim(method: string, url: string, body?: unknown) {
+    const res = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      toast.error(data?.error ?? 'Permintaan gagal.')
+      return null
+    }
+    mulai(() => router.refresh())
+    return data as { pesan?: string; sandiBaru?: string }
+  }
+
+  async function ubahStatus(id: string, aksi: 'aktifkan' | 'nonaktifkan') {
+    const hasil = await kirim('PATCH', '/api/superadmin/akun', { id, aksi })
+    if (hasil) toast.success(hasil.pesan ?? 'Berubah.')
+  }
+
+  async function simpanPeran() {
+    if (!peranTarget) return
+    const hasil = await kirim('PATCH', '/api/superadmin/akun', {
+      id: peranTarget.id,
+      aksi: 'peran',
+      role: peranBaru,
+    })
+    if (hasil) {
+      toast.success(hasil.pesan ?? 'Peran diubah.')
+      setPeranTarget(null)
+    }
+  }
+
+  async function simpanData() {
+    if (!dataTarget) return
+    const hasil = await kirim('PATCH', '/api/superadmin/akun', {
+      id: dataTarget.id,
+      aksi: 'data',
+      ...form,
+    })
+    if (hasil) {
+      toast.success(hasil.pesan ?? 'Data diperbarui.')
+      setDataTarget(null)
+    }
+  }
+
+  async function resetSandi() {
+    if (!resetTarget) return
+    const isi = sandiKustom.trim()
+    const hasil = await kirim(
+      'POST',
+      '/api/superadmin/akun',
+      isi ? { id: resetTarget.id, sandiBaru: isi } : { id: resetTarget.id }
+    )
+    if (hasil?.sandiBaru) {
+      setResetTarget(null)
+      setSandiKustom('')
+      setHasilSandi({ nama: resetTarget.nama, email: resetTarget.email, sandi: hasil.sandiBaru })
+    } else if (hasil) {
+      // Tanpa sandiBaru berarti gagal/tidak berubah — jangan tampilkan dialog hasil.
+      toast.error(hasil.pesan ?? 'Reset sandi gagal.')
+    }
+  }
+
+  async function hapus(id: string) {
+    setHapusId(null)
+    const hasil = await kirim('DELETE', `/api/superadmin/akun?id=${encodeURIComponent(id)}`)
+    if (hasil) toast.success(hasil.pesan ?? 'Akun dihapus.')
+  }
+
+  const targetNonaktif = daftar.find((u) => u.id === nonaktifId)
+  const targetHapus = daftar.find((u) => u.id === hapusId)
+
+  function bukaUbahData(u: BarisAkun) {
+    setDataTarget(u)
+    setForm({
+      nama: u.nama,
+      nip: u.nip ?? '',
+      jabatan: u.jabatan ?? '',
+      instansi: u.instansi ?? '',
+      telepon: u.telepon ?? '',
+    })
+  }
+
+  function BarisAkunItem({ u }: { u: BarisAkun }) {
+    const sendiri = u.id === selfId
+    return (
+      <div className="flex flex-col gap-3 border-b p-4 last:border-0 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-foreground">{u.nama}</p>
+            <BadgeStatus aktif={u.isActive} />
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              {ROLE_LABELS[u.role] ?? u.role}
+            </span>
+            {sendiri && (
+              <span className="rounded-full border border-dashed px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                Akun Anda
+              </span>
+            )}
+            {u._count.pengajuan > 0 && (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {u._count.pengajuan} pengajuan
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 truncate text-sm text-muted-foreground">{u.email}</p>
+          <p className="text-xs text-muted-foreground">
+            {[u.jabatan, u.instansi].filter(Boolean).join(' · ') || 'Instansi tidak diisi'} ·
+            Terdaftar {formatTanggal(u.createdAt)}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-1.5">
+          {!u.isActive && !sendiri && (
+            <Button
+              size="sm"
+              onClick={() => ubahStatus(u.id, 'aktifkan')}
+              disabled={sementara}
+              className="min-h-[36px]"
+            >
+              {sementara ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+              Aktifkan
+            </Button>
+          )}
+          {u.isActive && !sendiri && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setNonaktifId(u.id)}
+              disabled={sementara}
+              className="min-h-[36px] border-amber-200 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+            >
+              <UserMinus className="h-4 w-4" /> Nonaktifkan
+            </Button>
+          )}
+          {!sendiri && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPeranTarget(u)
+                  setPeranBaru(u.role)
+                }}
+                disabled={sementara}
+                className="min-h-[36px]"
+              >
+                <UserCog className="h-4 w-4" /> Peran
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => bukaUbahData(u)}
+                disabled={sementara}
+                className="min-h-[36px]"
+              >
+                <UserPen className="h-4 w-4" /> Data
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setResetTarget(u)
+                  setSandiKustom('')
+                }}
+                disabled={sementara}
+                className="min-h-[36px]"
+              >
+                <KeyRound className="h-4 w-4" /> Reset Sandi
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setHapusId(u.id)}
+                disabled={sementara}
+                className="min-h-[36px] border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+              >
+                <Trash2 className="h-4 w-4" /> Hapus
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Statistik */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: 'Total Akun', nilai: statistik.total, ikon: Users },
+          { label: 'Menunggu Verifikasi', nilai: statistik.menunggu, ikon: ShieldQuestion },
+          { label: 'Superadmin', nilai: statistik.superadmin, ikon: UserCog },
+          { label: 'Jenis Peran Terpakai', nilai: statistik.peranTerpakai, ikon: UserX },
+        ].map((s) => (
+          <Card key={s.label}>
+            <CardContent className="flex items-center gap-3 p-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <s.ikon className="h-5 w-5 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-bold leading-none">{s.nilai}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{s.label}</p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Pencarian */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={kueri}
+          onChange={(e) => setKueri(e.target.value)}
+          placeholder="Cari nama, email, peran, jabatan, instansi, atau NIP…"
+          className="pl-9"
+          aria-label="Cari akun"
+        />
+      </div>
+
+      {/* Menunggu verifikasi */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldQuestion className="h-5 w-5 text-amber-600" /> Menunggu Verifikasi
+            {menunggu.length > 0 && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700">
+                {menunggu.length}
+              </span>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Akun nonaktif tidak dapat masuk — baik pendaftaran mandiri yang baru maupun akun yang
+            Anda nonaktifkan. Aktifkan untuk membuka aksesnya kembali.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {menunggu.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">
+              {kueri ? 'Tidak ada hasil yang cocok dengan pencarian.' : 'Tidak ada akun yang menunggu verifikasi.'}
+            </p>
+          ) : (
+            menunggu.map((u) => <BarisAkunItem key={u.id} u={u} />)
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Akun aktif */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Seluruh Akun</CardTitle>
+          <CardDescription>
+            Kontrol penuh: aktifkan/nonaktifkan, ubah peran, perbarui data, reset kata sandi, atau
+            hapus akun. Aksi pada akun sendiri dibatasi demi keamanan.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {aktif.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">
+              {kueri ? 'Tidak ada hasil yang cocok dengan pencarian.' : 'Belum ada akun aktif.'}
+            </p>
+          ) : (
+            aktif.map((u) => <BarisAkunItem key={u.id} u={u} />)
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Konfirmasi nonaktifkan */}
+      <AlertDialog open={nonaktifId !== null} onOpenChange={(o) => !o && setNonaktifId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Nonaktifkan akun ini?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {targetNonaktif
+                ? `Akun ${targetNonaktif.nama} (${targetNonaktif.email}) tidak akan dapat masuk ke aplikasi. Sesi yang sedang aktif otomatis dicabut. Data dan pengajuannya tetap tersimpan, dan Anda dapat mengaktifkannya kembali kapan saja.`
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => nonaktifId && ubahStatus(nonaktifId, 'nonaktifkan')}
+              className="bg-amber-600 text-white hover:bg-amber-700"
+            >
+              Ya, Nonaktifkan
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Konfirmasi hapus */}
+      <AlertDialog open={hapusId !== null} onOpenChange={(o) => !o && setHapusId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus akun ini secara permanen?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {targetHapus
+                ? `Akun ${targetHapus.nama} (${targetHapus.email}) akan dihapus permanen dan tidak dapat dipulihkan.` +
+                  (targetHapus._count.pengajuan > 0
+                    ? ` PERHATIAN: akun ini memiliki ${targetHapus._count.pengajuan} pengajuan kredensial — seluruh pengajuan, biodata, penilaian, dan dokumen terkait ikut terhapus.`
+                    : ' Akun belum memiliki pengajuan.')
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => hapusId && hapus(hapusId)}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              Ya, Hapus Permanen
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog ubah peran */}
+      <Dialog open={peranTarget !== null} onOpenChange={(o) => !o && setPeranTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ubah Peran Akun</DialogTitle>
+            <DialogDescription>
+              {peranTarget
+                ? `Atur peran ${peranTarget.nama} (${peranTarget.email}). Perubahan berlaku seketika — menu dan wewenang mengikuti peran baru tanpa perlu keluar-masuk ulang.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="peran-baru">Peran baru</Label>
+            <Select value={peranBaru} onValueChange={setPeranBaru}>
+              <SelectTrigger id="peran-baru">
+                <SelectValue placeholder="Pilih peran" />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLES.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {ROLE_LABELS[r] ?? r}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Hati-hati: memberi peran Superadmin berarti memberi akses penuh atas seluruh data dan
+              akun.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPeranTarget(null)}>
+              Batal
+            </Button>
+            <Button onClick={simpanPeran} disabled={sementara || peranBaru === peranTarget?.role}>
+              {sementara ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Simpan Peran
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog ubah data akun */}
+      <Dialog open={dataTarget !== null} onOpenChange={(o) => !o && setDataTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ubah Data Akun</DialogTitle>
+            <DialogDescription>
+              {dataTarget
+                ? `Perbarui identitas ${dataTarget.nama} (${dataTarget.email}). Email dan kata sandi tidak diubah di sini.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-nama">Nama</Label>
+              <Input
+                id="f-nama"
+                value={form.nama}
+                onChange={(e) => setForm({ ...form, nama: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-nip">NIP</Label>
+              <Input
+                id="f-nip"
+                value={form.nip}
+                onChange={(e) => setForm({ ...form, nip: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-jabatan">Jabatan</Label>
+              <Input
+                id="f-jabatan"
+                value={form.jabatan}
+                onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-instansi">Instansi</Label>
+              <Input
+                id="f-instansi"
+                value={form.instansi}
+                onChange={(e) => setForm({ ...form, instansi: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-telepon">Telepon</Label>
+              <Input
+                id="f-telepon"
+                value={form.telepon}
+                onChange={(e) => setForm({ ...form, telepon: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDataTarget(null)}>
+              Batal
+            </Button>
+            <Button onClick={simpanData} disabled={sementara || !form.nama.trim()}>
+              {sementara ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog reset sandi */}
+      <Dialog open={resetTarget !== null} onOpenChange={(o) => !o && setResetTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Kata Sandi</DialogTitle>
+            <DialogDescription>
+              {resetTarget
+                ? `Kosongkan agar sistem membuat sandi acak yang aman, atau isi sendiri (minimal 8 karakter). Sandi baru hanya ditampilkan sekali setelah direset.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="sandi-kustom">Kata sandi baru (opsional)</Label>
+            <Input
+              id="sandi-kustom"
+              type="text"
+              value={sandiKustom}
+              onChange={(e) => setSandiKustom(e.target.value)}
+              placeholder="Kosongkan untuk sandi acak otomatis"
+              autoComplete="off"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetTarget(null)}>
+              Batal
+            </Button>
+            <Button
+              onClick={resetSandi}
+              disabled={sementara || (sandiKustom.trim().length > 0 && sandiKustom.trim().length < 8)}
+            >
+              {sementara ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+              Reset Sandi
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hasil sandi baru */}
+      <Dialog open={hasilSandi !== null} onOpenChange={(o) => !o && setHasilSandi(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Sandi Baru Berhasil Diterapkan</DialogTitle>
+            <DialogDescription>
+              {hasilSandi
+                ? `Kata sandi untuk ${hasilSandi.nama} (${hasilSandi.email}) telah direset. Catat sekarang — pesan ini hanya muncul sekali.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-3">
+            <code className="min-w-0 flex-1 break-all font-mono text-sm font-bold text-foreground">
+              {hasilSandi?.sandi}
+            </code>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                if (!hasilSandi) return
+                try {
+                  await navigator.clipboard.writeText(hasilSandi.sandi)
+                  toast.success('Sandi disalin ke papan klip.')
+                } catch {
+                  toast.error('Gagal menyalin — catat secara manual.')
+                }
+              }}
+            >
+              <Copy className="h-4 w-4" /> Salin
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setHasilSandi(null)}>Selesai</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

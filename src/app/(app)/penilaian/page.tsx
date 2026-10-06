@@ -6,14 +6,14 @@ import { ROLE_LABELS } from '@/lib/constants'
 export default async function PenilaianPage() {
   const user = await requirePageRole(['ASESOR', 'MITRA_BESTARI'])
 
-  // Superadmin: akses penuh — semua pengajuan pada tahap penilaian tampil.
-  // Asesor/mitra bestari: hanya pengajuan yang menetapkan mereka sebagai
-  // salah satu dari tiga asesor penilai yang tampil.
-  const fullAkses = user.role === 'SUPERADMIN'
+  const asesor = user.role === 'ASESOR'
+
   const daftar = await db.pengajuan.findMany({
     where: {
       status: { in: ['PENILAIAN_TIM', 'REKOMENDASI_TIM'] },
-      ...(fullAkses ? {} : { asesorDitetapkan: { some: { asesorId: user.id } } }),
+      // Asesor hanya melihat pengajuan yang ditugaskan kepadanya oleh Operator
+      // (tepat tiga asesor per pengajuan). Mitra Bestari melihat semuanya.
+      ...(asesor ? { penugasanAsesor: { some: { asesorId: user.id } } } : {}),
     },
     orderBy: { updatedAt: 'desc' },
     include: { user: { select: { nama: true, nip: true } } },
@@ -24,24 +24,25 @@ export default async function PenilaianPage() {
       <div>
         <h1 className="text-2xl font-bold">Penilaian Kewenangan Klinis</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {fullAkses
-            ? 'Sebagai Superadmin Anda dapat membuka seluruh pengajuan pada tahap penilaian — termasuk yang tidak menetapkan Anda sebagai asesor penilai.'
-            : `Sebagai ${ROLE_LABELS[user.role]}, telaah kewenangan klinis yang diusulkan asesi dan beri kode rekomendasi 1–4 pada setiap baris. Hanya pengajuan yang menetapkan Anda sebagai salah satu dari tiga asesor penilai yang tampil di sini.`}
+          Sebagai {ROLE_LABELS[user.role]}, telaah kewenangan klinis yang diusulkan asesi dan beri
+          kode rekomendasi 1–4 pada setiap baris.
+          {asesor &&
+            ' Anda hanya melihat pengajuan yang ditugaskan kepada Anda oleh Operator Kredensial.'}
         </p>
       </div>
       <DaftarStaf
-        judul={fullAkses ? 'Seluruh Pengajuan Tahap Penilaian' : 'Pengajuan yang Anda Nilai'}
+        judul={asesor ? 'Pengajuan yang Ditugaskan kepada Anda' : 'Pengajuan Tahap Penilaian'}
         deskripsi={
-          fullAkses
-            ? 'Semua pengajuan berstatus PENILAIAN TIM / REKOMENDASI TIM dapat dibuka untuk ditelaah.'
-            : 'Penilaian hanya dapat diisi oleh tiga asesor yang ditetapkan operator, selama pengajuan berada pada tahap PENILAIAN TIM.'
+          asesor
+            ? 'Operator Kredensial menetapkan tepat tiga asesor penilai saat berkas dinyatakan lengkap. Hanya asesor yang ditugaskan yang dapat menilai.'
+            : 'Penilaian dapat diisi selama pengajuan berada pada tahap PENILAIAN TIM.'
         }
         daftar={daftar}
         detailBase="/penilaian"
         kosong={
-          fullAkses
-            ? 'Belum ada pengajuan pada tahap penilaian.'
-            : 'Belum ada pengajuan yang menetapkan Anda sebagai asesor penilai.'
+          asesor
+            ? 'Belum ada pengajuan yang ditugaskan kepada Anda. Pengajuan muncul di sini setelah Operator menetapkan Anda sebagai salah satu dari tiga asesor penilai.'
+            : 'Belum ada pengajuan yang menunggu penilaian tim.'
         }
         hintStatus="PENILAIAN TIM / REKOMENDASI TIM"
       />
