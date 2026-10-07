@@ -176,7 +176,15 @@ export const JENIS_PROFESI = [
   'Psikolog Klinis',
 ] as const
 
-export const LEVEL_KOMPETENSI = ['Terampil', 'Mahir', 'Penyelia', 'Ahli Pertama', 'Ahli Muda', 'Ahli Madya', 'Ahli Utama'] as const
+export const LEVEL_KOMPETENSI = [
+  'Terampil', 
+  'Mahir', 
+  'Penyelia', 
+  'Ahli Pertama', 
+  'Ahli Muda', 
+  'Ahli Madya', 
+  'Ahli Utama',
+] as const
 
 export const STATUS_KEPEGAWAIAN = [
   'PNS',
