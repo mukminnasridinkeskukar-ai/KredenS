@@ -177,13 +177,8 @@ export const JENIS_PROFESI = [
 ] as const
 
 export const LEVEL_KOMPETENSI = [
-  'Terampil', 
-  'Mahir', 
-  'Penyelia', 
-  'Ahli Pertama', 
-  'Ahli Muda', 
-  'Ahli Madya', 
-  'Ahli Utama',
+  'Keterampilan', 
+  'Keahlian', 
 ] as const
 
 export const STATUS_KEPEGAWAIAN = [
