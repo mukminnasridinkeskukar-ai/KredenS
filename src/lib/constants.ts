@@ -167,24 +167,24 @@ export const JENIS_PROFESI = [
   'Perawat',
   'Bidan',
   'Apoteker',
-  'Nutritionis',
-  'Sanitarian',
-  'Ahli Teknologi Laboratorium Medik',
-  'Ahli Radiologi',
-  'Ahli Fisioterapi',
-  'Ahli Okupasi Terapi',
-  'Ahli Nutrisi',
+  'Nutrisionis',
+  'Tenaga Sanitasi Lingkungan',
+  'Tenaga Teknologi Laboratorium Medik',
+  'Fisioterapis',
+  'Tenaga Vokasi Kefarmasian',
+  'Terapis Gigi dan Mulut',
   'Psikolog Klinis',
 ] as const
 
-export const LEVEL_KOMPETENSI = ['Ahli Pertama', 'Ahli Muda', 'Ahli Madya', 'Ahli Utama'] as const
+export const LEVEL_KOMPETENSI = ['Terampil', 'Mahir', 'Penyelia', 'Ahli Pertama', 'Ahli Muda', 'Ahli Madya', 'Ahli Utama'] as const
 
 export const STATUS_KEPEGAWAIAN = [
   'PNS',
   'PPPK',
-  'Honorer',
-  'Kontrak',
-  'Tetap Non ASN',
+  'BLUD',
+  'BKKD',
+  'Penugasan Khusus',
+  'Internship',
 ] as const
 
 export const JENIS_KELAMIN = ['Laki-laki', 'Perempuan'] as const
