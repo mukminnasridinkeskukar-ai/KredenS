@@ -219,3 +219,21 @@ tertulis beberapa baris di atasnya. Langkah pemeriksaan, berurutan:
   TempatKerja.
 - Langkah pembaruan tetap sama: unggah isi ZIP terbaru ke GitHub (hapus file lama yang
   sudah tidak ada), pastikan Redeploy berjalan, selesai.
+
+**7. Setelah update: halaman error "Server Components render" (di console browser
+muncul `An error occurred in the Server Components render... A digest property...`)**
+- Penyebab: struktur database belum lengkap untuk versi baru — tabel/kolom baru
+  (mis. v1.2: `TempatKerja`, `DokumenPengajuan`, `tempatKerjaId`) belum terpasang di
+  Neon, sedangkan pengguna membuka aplikasi memakai sesi lama (tanpa login ulang,
+  yang dulu menjadi pemicu pembuatan struktur otomatis).
+- **Solusi cepat (tanpa deploy ulang):** buka
+  `https://alamat-anda.vercel.app/api/setup` satu kali di peramban. Halaman ini
+  membuat seluruh tabel/kolom yang kurang secara otomatis (idempoten — aman dibuka
+  berulang). Bila responsnya `"ok": true`, aplikasi sudah sehat kembali.
+- **Solusi permanen:** gunakan ZIP v1.2.1 (atau lebih baru). Versi ini menambahkan
+  `src/instrumentation.ts` sehingga struktur database disiapkan otomatis SETIAP kali
+  server start, sebelum halaman mana pun dilayani — sehingga kasus serupa tidak
+  terulang pada pembaruan versi berikutnya.
+- Cara membaca kode galat: angka `digest` (mis. `3237281317`) tampil pada layar error
+  dan di console; sebutkan angka tersebut saat melapor agar mudah dicari di log
+  Vercel (tab Deployments → Runtime Logs).
