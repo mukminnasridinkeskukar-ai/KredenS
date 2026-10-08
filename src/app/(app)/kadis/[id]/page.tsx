@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requirePageRole } from '@/lib/role-guard'
 import { DetailStaf, RiwayatStaf } from '@/components/kredens/staf/detail-staf'
 import { RekomendasiKadisForm } from '@/components/kredens/staf/rekomendasi-kadis-form'
+import { DokumenUpload } from '@/components/kredens/dokumen-upload'
 import { PrintButton } from '@/components/kredens/print-button'
 
 export default async function KadisDetailPage({
@@ -21,12 +22,27 @@ export default async function KadisDetailPage({
       kewenangan: { orderBy: { urutan: 'asc' } },
       rekomendasiTim: true,
       rekomendasiKadis: true,
+      dokumen: {
+        select: {
+          id: true,
+          jenis: true,
+          namaFile: true,
+          tipeFile: true,
+          ukuran: true,
+          diunggahOleh: true,
+          createdAt: true,
+        },
+      },
       riwayat: { orderBy: { createdAt: 'asc' } },
     },
   })
   if (!p) notFound()
 
   const bisaTerbitkan = p.status === 'REKOMENDASI_TIM'
+  const dokumenRkk = p.dokumen.find((d) => d.jenis === 'RKK') ?? null
+  const bisaUnggahDokumen = ['REKOMENDASI_TIM', 'KETETAPAN_KADIS', 'SURAT_PENUGASAN', 'SELESAI'].includes(
+    p.status
+  )
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -43,6 +59,17 @@ export default async function KadisDetailPage({
       </div>
 
       <DetailStaf p={p} />
+
+      {bisaUnggahDokumen && (
+        <DokumenUpload
+          pengajuanId={p.id}
+          jenis="RKK"
+          apiPath="/api/kadis/rkk/upload"
+          judul="Unggah Dokumen Rincian Kewenangan Klinis (Pindaian Bertanda Tangan)"
+          deskripsi="Pindai dokumen RKK yang telah ditandatangani dan dicap (PDF/JPG/PNG, maks 5 MB), lalu unggah di sini. Peserta yang bersangkutan dapat langsung mengunduh dokumen ini dari akunnya pada menu SPK dan RKK."
+          dokumen={dokumenRkk}
+        />
+      )}
 
       {bisaTerbitkan ? (
         <RekomendasiKadisForm

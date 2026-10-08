@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-import { APP_NAME, APP_FULL_NAME } from "@/lib/constants";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,21 +19,19 @@ export const metadata: Metadata = {
     "Tata Kelola Kredensial Tenaga Medis dan Tenaga Kesehatan Kabupaten Kutai Kartanegara. Satu pintu pengajuan, penilaian, rekomendasi, dan surat penugasan klinis.",
   keywords: ["KREDENS", "kredensial", "tenaga kesehatan", "Kutai Kartanegara", "Dinas Kesehatan", "RKK", "SPK"],
   authors: [{ name: "Dinas Kesehatan Kabupaten Kutai Kartanegara" }],
-  applicationName: APP_NAME,
+  applicationName: "KREDENS",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: APP_NAME,
+    title: "KREDENS",
   },
   formatDetection: {
     telephone: false,
   },
 };
 
-/* Viewport lintas perangkat:
-   - width=device-width + initial-scale=1 : smartphone/tablet Android & iOS
-   - viewportFit=cover : dukungan layar ber-notch (safe-area)
-   - tanpa maximumScale : pinch-zoom tetap diizinkan (aksesibilitas & TV jarak jauh) */
+// Viewport lintas perangkat: viewport-fit=cover untuk layar berponi (notch),
+// tanpa maximumScale agar pinch-zoom tetap tersedia untuk aksesibilitas.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

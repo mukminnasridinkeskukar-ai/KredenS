@@ -98,12 +98,12 @@ export function KelolaAkunManager({
 
   const [dataTarget, setDataTarget] = useState<BarisAkun | null>(null)
   const [form, setForm] = useState({ nama: '', nip: '', jabatan: '', instansi: '', telepon: '', tempatKerjaId: '' })
-  const [opsiTK, setOpsiTK] = useState<{ id: string; nama: string }[]>([])
+  const [opsiTK, setOpsiTK] = useState<{ id: string; nama: string; aktif: boolean }[]>([])
 
   useEffect(() => {
     fetch('/api/tempat-kerja?semua=1')
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setOpsiTK((d.items ?? []).map((t: { id: string; nama: string }) => ({ id: t.id, nama: t.nama }))))
+      .then((d) => setOpsiTK((d.items ?? []).map((t: { id: string; nama: string; aktif: boolean }) => ({ id: t.id, nama: t.nama, aktif: t.aktif }))))
       .catch(() => {})
   }, [])
 

@@ -1,6 +1,73 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* ============================================================
+   KOMPATIBILITAS LINTAS PERANGKAT (smartphone, tablet, PC, TV)
+   ============================================================ */
+html {
+  /* Cegah penyesuaian ukuran teks otomatis di iOS/Android saat rotate */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  /* Hilangkan kilat biru saat tap pada Android/WebKit lama */
+  -webkit-tap-highlight-color: transparent;
+  /* Pecah kata panjang (URL/nomor) agar tidak meluber di layar sempit */
+  overflow-wrap: break-word;
+}
+
+/* Gulir halus di perangkat dengan pointer presisi; hormati preferensi
+   pengguna yang menonaktifkan animasi */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Layar sangat besar (TV / proyektor): perbesar skala font dasar agar
+   antarmuka tetap proporsional; seluruh ukuran rem ikut naik */
+@media (min-width: 2000px) {
+  html {
+    font-size: 18px;
+  }
+}
+@media (min-width: 2560px) {
+  html {
+    font-size: 20px;
+  }
+}
+
+/* Ponsel: cegah iOS memperbesar halaman otomatis saat input difokuskan
+   (dipicu bila ukuran font < 16px) */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Perangkat sentuh: gulir tabel/jendela lebih halus + scrollbar tampak
+   agar terlihat bahwa konten tabel dapat digeser menyamping */
+@media (pointer: coarse) {
+  [class*="overflow-x-auto"],
+  [class*="overflow-y-auto"],
+  [class*="overflow-auto"] {
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  [class*="overflow-x-auto"]::-webkit-scrollbar,
+  [class*="overflow-auto"]::-webkit-scrollbar {
+    height: 8px;
+  }
+  [class*="overflow-x-auto"]::-webkit-scrollbar-thumb,
+  [class*="overflow-auto"]::-webkit-scrollbar-thumb {
+    background: rgb(0 0 0 / 0.25);
+    border-radius: 9999px;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -117,61 +184,8 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html {
-    /* ====== Kompatibilitas lintas perangkat ====== */
-    /* Cegah Safari iOS memperbesar teks otomatis saat ponsel diputar ke landscape */
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-    /* Sentuhan lebih bersih di Android (tanpa sorotan abu-abu bawaan) */
-    -webkit-tap-highlight-color: transparent;
-  }
   body {
     @apply bg-background text-foreground;
-    /* Konten panjang (email/URL/nama berkas) dipatahkan, tidak merobek tata letak layar sempit */
-    overflow-wrap: break-word;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html {
-      scroll-behavior: smooth;
-    }
-  }
-  /* Skala otomatis pada layar sangat besar (TV / digital signage / PC 4K):
-     Tailwind memakai satuan rem sehingga seluruh UI ikut membesar proporsional */
-  @media (min-width: 2000px) {
-    html {
-      font-size: 18px;
-    }
-  }
-  @media (min-width: 2560px) {
-    html {
-      font-size: 20px;
-    }
-  }
-}
-
-/* ====== Perangkat sentuh (ponsel/tablet) ====== */
-/* iOS Safari memperbesar tampilan otomatis bila input < 16px disentuh —
-   samakan ukuran font input pada layar kecil agar tidak terjadi zoom paksa */
-@media (max-width: 640px) {
-  input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
-}
-/* Guliran tabel/panel horizontal terasa mulus di layar sentuh */
-@media (pointer: coarse) {
-  [data-slot='table-container'],
-  .overflow-x-auto {
-    -webkit-overflow-scrolling: touch;
-  }
-  /* Skrolbar tetap terlihat agar pengguna TV/ponsel tahu panel bisa digulir */
-  [data-slot='table-container']::-webkit-scrollbar {
-    height: 10px;
-  }
-  [data-slot='table-container']::-webkit-scrollbar-thumb {
-    background: oklch(0.556 0 0 / 35%);
-    border-radius: 999px;
   }
 }
 

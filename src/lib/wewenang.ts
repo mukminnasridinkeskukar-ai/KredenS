@@ -23,12 +23,12 @@ export type WewenangPimpinan = {
   nama: string
 }
 
-export function pimpinanWewenangError(w: WewenangPimpinan, fasyankes: string | null): string {
+export function pimpinanWewenangError(w: WewenangPimpinanPlus, fasyankes: string | null): string {
   return `Pengajuan ini milik fasyankes "${fasyankes ?? '—'}" — bukan wewenang Anda (${w.tempatKerja?.nama ?? w.instansi ?? 'tempat kerja belum ditetapkan'})`
 }
 
 export type WewenangPimpinanPlus = WewenangPimpinan & {
-  tempatKerja?: { nama: string } | null
+  tempatKerja?: { nama: string; aktif: boolean } | null
 }
 
 /** Ambil identitas wewenang pimpinan (tempat kerja + instansi) dari DB. */

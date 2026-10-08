@@ -287,7 +287,7 @@ export function AppShell({
       />
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-72 border-r bg-sidebar pl-[env(safe-area-inset-left)] text-sidebar-foreground transition-transform lg:hidden',
+          'fixed inset-y-0 left-0 z-50 w-72 border-r bg-sidebar text-sidebar-foreground transition-transform lg:hidden pl-[max(0px,env(safe-area-inset-left))]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -301,11 +301,11 @@ export function AppShell({
 
       {/* Konten */}
       <div className="flex min-h-screen w-full flex-col lg:pl-72">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
           <Button
             variant="ghost"
             size="icon"
-            className="max-sm:size-11 lg:hidden"
+            className="lg:hidden max-sm:size-11"
             onClick={() => setMobileOpen(true)}
             aria-label="Buka menu navigasi"
           >
@@ -327,11 +327,10 @@ export function AppShell({
           </div>
         </header>
 
-        {/* max-w menjaga konten tetap nyaman (ter-centering) di TV/monitor ultra-lebar,
-            sementara header & footer tetap melintang penuh */}
+        {/* TV/layar lebar: konten dibatasi 100rem dan dibuat rata tengah */}
         <main className="mx-auto w-full max-w-[100rem] flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
 
-        <footer className="mt-auto border-t bg-background py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
+        <footer className="mt-auto border-t bg-background px-4 py-4 sm:px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
           <p className="text-center text-xs text-muted-foreground">
             {APP_NAME} · {APP_FULL_NAME}
           </p>
