@@ -258,3 +258,8 @@ muncul `An error occurred in the Server Components render... A digest property..
   Redeploy (samakan dengan region database Neon Anda, mis. Singapore);
   2) gunakan **pooled connection string** Neon pada `DATABASE_URL`
   (host bertambah `-pooler`, tambahkan `&pgbouncer=true` di ujungnya).
+- **Perbaikan tampilan SPK/RKK pada versi ini:** daftar SPK pimpinan fasyankes
+  kini menampilkan kolom status "Dokumen SPK" (Terunggah / Belum diunggah);
+  tombol unggah berada di halaman detail pengajuan (klik **Proses**); dan
+  Superadmin kini dapat melihat & mengunduh seluruh dokumen pindaian (SPK dan
+  RKK) dari menu **Semua Pengajuan -> rincian pengajuan**.

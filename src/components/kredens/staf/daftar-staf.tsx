@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/kredens/status-badge'
 import { JENIS_PENGAJUAN_LABELS } from '@/lib/constants'
 import { formatTanggal } from '@/lib/format'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, FileCheck2 } from 'lucide-react'
 
 export type BarisDaftar = {
   id: string
@@ -14,6 +15,8 @@ export type BarisDaftar = {
   submittedAt: Date | null
   updatedAt: Date
   user: { nama: string; nip?: string | null }
+  /** Opsional: dokumen pindaian terunggah (mis. SPK) untuk kolom badge pimpinan. */
+  dokumen?: { id: string; jenis: string }[]
 }
 
 /** Tabel daftar pengajuan untuk halaman modul staf. */
@@ -24,6 +27,7 @@ export function DaftarStaf({
   detailBase,
   kosong,
   hintStatus,
+  tampilkanDokumen,
 }: {
   judul: string
   deskripsi?: string
@@ -31,6 +35,8 @@ export function DaftarStaf({
   detailBase: string
   kosong: string
   hintStatus?: string
+  /** Tampilkan kolom status dokumen pindaian (dipakai halaman pimpinan fasyankes). */
+  tampilkanDokumen?: boolean
 }) {
   return (
     <Card>
@@ -57,6 +63,7 @@ export function DaftarStaf({
                   <th className="p-3 font-semibold">Asesi</th>
                   <th className="p-3 font-semibold">Jenis</th>
                   <th className="p-3 font-semibold">Status</th>
+                  {tampilkanDokumen && <th className="p-3 font-semibold">Dokumen SPK</th>}
                   <th className="p-3 font-semibold">Dikirim</th>
                   <th className="p-3 text-right font-semibold">Aksi</th>
                 </tr>
@@ -73,6 +80,20 @@ export function DaftarStaf({
                     <td className="p-3">
                       <StatusBadge status={p.status} />
                     </td>
+                    {tampilkanDokumen && (
+                      <td className="p-3">
+                        {p.dokumen && p.dokumen.length > 0 ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700"
+                          >
+                            <FileCheck2 className="h-3.5 w-3.5" /> Terunggah
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Belum diunggah</span>
+                        )}
+                      </td>
+                    )}
                     <td className="p-3 text-xs text-muted-foreground">
                       {p.submittedAt ? formatTanggal(p.submittedAt) : '—'}
                     </td>
