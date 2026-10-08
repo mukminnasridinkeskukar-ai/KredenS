@@ -263,3 +263,26 @@ muncul `An error occurred in the Server Components render... A digest property..
   tombol unggah berada di halaman detail pengajuan (klik **Proses**); dan
   Superadmin kini dapat melihat & mengunduh seluruh dokumen pindaian (SPK dan
   RKK) dari menu **Semua Pengajuan -> rincian pengajuan**.
+
+**9. Pembaruan versi 1.2.3 — perbaikan "Build Failed: bun run build exited with 1"**
+- **Penyebab terverifikasi:** saat mengunggah ZIP v1.2.2 ke GitHub lewat web,
+  file lama `src/middleware.ts` dari versi sebelumnya TIDAK ikut terhapus
+  (unggah lewat web GitHub hanya menambah/mengganti, tidak pernah menghapus).
+  Repo menjadi memiliki `middleware.ts` + `proxy.ts` sekaligus, dan Next.js 16
+  menolak membangun dengan pesan:
+  `Error: Both middleware file ... and proxy file ... are detected`.
+- **Perbaikan permanen di GitHub (disarankan):** buka repo GitHub → folder
+  `src` → klik file `middleware.ts` → ikon titik tiga (…) kanan atas →
+  **Delete file** → Commit changes. Vercel otomatis deploy ulang ±1 menit.
+- **Pengaman otomatis (sudah ada di ZIP v1.2.3):** `scripts/vercel-build.mjs`
+  kini mendeteksi dan menghapus file sisa `middleware.ts`/`middleware.js`
+  secara otomatis sebelum build, dengan peringatan di Build Logs — jadi build
+  tidak akan gagal karena bentrok ini lagi walau file lama masih tertinggal.
+- **`vercel.json` baru (masuk ZIP v1.2.3):**
+  1) Build Command resmi menjadi `node scripts/vercel-build.mjs` — tidak perlu
+     lagi mengisi Build Command manual di dashboard (biarkan kosong);
+  2) Region fungsi server **otomatis Singapore (sin1)** — sama dengan region
+     database Neon, membuat respons lebih cepat tanpa pengaturan manual.
+- Urutan pembaruan: unggah isi ZIP v1.2.3 ke GitHub (timpa file yang berubah,
+  hapus `src/middleware.ts` bila masih ada) → tunggu deploy → selesai.
+
