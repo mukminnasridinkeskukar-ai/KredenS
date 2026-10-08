@@ -237,3 +237,24 @@ muncul `An error occurred in the Server Components render... A digest property..
 - Cara membaca kode galat: angka `digest` (mis. `3237281317`) tampil pada layar error
   dan di console; sebutkan angka tersebut saat melapor agar mudah dicari di log
   Vercel (tab Deployments → Runtime Logs).
+
+**8. Pembaruan versi 1.2.2 — platform lebih cepat saat "bangun tidur"**
+- Pemeriksaan struktur database saat server menyala diringkas menjadi **1 kueri
+  saja** (sebelumnya ±38 perintah DDL dijalankan ulang di setiap cold start).
+  Caranya: tabel penanda `_kredens_meta` menyimpan versi struktur yang sudah
+  terpasang; bila cocok, bootstrap langsung dilewati. Tabel ini dibuat otomatis
+  pada akses pertama setelah pembaruan — tanpa SQL manual.
+- Akibatnya akses PERTAMA setelah server/DB sepi (idle) menjadi lebih cepat,
+  karena "bangun tidur" tidak lagi dihambat puluhan pemeriksaan DDL lintas region.
+- **Pemulihan paksa:** bila suatu saat struktur database dicurigai rusak/kurang
+  (mis. tabel terhapus tanpa sengaja), buka sekali:
+  `https://alamat-anda/api/setup?force=1` — penanda dihapus, seluruh struktur
+  diperiksa ulang dan dilengkapi otomatis (idempoten, aman).
+- Peringatan *"The middleware file convention is deprecated"* pada build log
+  dirapikan: file `src/middleware.ts` kini bernama `src/proxy.ts` (konvensi
+  resmi Next.js 16). Perilaku guard login tidak berubah.
+- Saran pengaturan agar makin cepat (dilakukan di dashboard, tanpa kode):
+  1) Vercel → Settings → Functions → **Function Region: Singapore (sgp1)** lalu
+  Redeploy (samakan dengan region database Neon Anda, mis. Singapore);
+  2) gunakan **pooled connection string** Neon pada `DATABASE_URL`
+  (host bertambah `-pooler`, tambahkan `&pgbouncer=true` di ujungnya).
