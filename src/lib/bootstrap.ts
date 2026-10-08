@@ -52,9 +52,26 @@ function catatGalat(label: string, err: unknown): void {
 let selesai = false
 let inFlight: Promise<void> | null = null
 
-function isPostgres(): boolean {
+/** Benarkah DATABASE_URL mengarah ke Postgres (Neon)? Diekspor agar
+ *  /api/setup dapat melaporkan konfigurasi saat diagnosis (v1.2.6). */
+export function isPostgres(): boolean {
   const url = (process.env.DATABASE_URL ?? '').trim().toLowerCase()
   return url.startsWith('postgresql://') || url.startsWith('postgres://')
+}
+
+/** URL database dengan kredensial disembunyikan (untuk laporan diagnosis):
+ *  postgresql://user:sandi@host/db?sslmode=... -> postgresql://***@host/db
+ *  Bila tidak diisi, kembalikan penanda jelas "(tidak diisi)". */
+export function samarkanUrlDb(): string {
+  const url = (process.env.DATABASE_URL ?? '').trim()
+  if (!url) return '(tidak diisi)'
+  try {
+    const u = new URL(url)
+    const login = u.username ? '***@' : ''
+    return `${u.protocol}//${login}${u.host}${u.pathname}`
+  } catch {
+    return `(tidak dapat dibaca; diawali "${url.slice(0, 10)}...")`
+  }
 }
 
 const DDL_PENANDA = `CREATE TABLE IF NOT EXISTS "_kredens_meta" (
@@ -172,6 +189,21 @@ export function ensureDbReady(): Promise<void> {
   if (!isPostgres()) {
     // Sandbox/lokal SQLite dikelola lewat `bun run db:push` — lewati.
     selesai = true
+    // Namun di Vercel (produksi) Prisma client dibangun dari
+    // schema.postgres.prisma — DATABASE_URL yang kosong/bukan postgres
+    // membuat SEMUA kueri gagal dengan galat samar. Catat penyebabnya
+    // supaya /api/setup dapat melaporkannya (sebelumnya: lewat diam-diam).
+    if (process.env.VERCEL) {
+      catatGalat(
+        'bootstrap',
+        new Error(
+          `DATABASE_URL tidak berawalan postgresql:// (nilai saat ini: ${samarkanUrlDb()}). Prisma client produksi dibangun untuk Postgres/Neon, sehingga semua kueri database gagal.`,
+        ),
+      )
+      console.error(
+        '[bootstrap] DATABASE_URL kosong/bukan postgres:// di Vercel — bootstrap dilewati, kueri database akan gagal.',
+      )
+    }
     return Promise.resolve()
   }
 

@@ -319,3 +319,30 @@ muncul `An error occurred in the Server Components render... A digest property..
   **Deployments** → pilih deployment terbaru → **Runtime Logs** → cari baris
   `[bootstrap]` atau `Error`, salin dan laporkan beserta kode galatnya.
 
+
+**12. Pembaruan versi 1.2.6 — /api/setup kini menyebutkan penyebab koneksi gagal**
+- Laporan `/api/setup` diperinci sehingga tidak lagi berhenti pada
+  `"akun: -1"` tanpa alasan. Bila database tidak terhubung, JSON kini memuat:
+  1) **`konfigurasiDb`** — benar atau tidaknya `DATABASE_URL` terbaca sebagai
+     Postgres, beserta URL tersamar tanpa kredensial
+     (mis. `postgresql://***@ep-xxx-pooler.ap-southeast-1.aws.neon.tech/neondb`);
+  2) **`galatKoneksi`** — pesan asli kueri yang gagal (mis. kredensial salah,
+     host tidak ditemukan, tabel belum ada);
+  3) **`penyebab`** + **`pesan`** — ringkasan dan langkah perbaikan yang
+     disusun otomatis sesuai kasusnya.
+- Tiga kasus yang dibedakan:
+  - `DATABASE_URL` kosong / bukan `postgresql://` → langkah mengisi env var di
+    Vercel **lalu WAJIB Redeploy** — perubahan Environment Variables tidak
+    berlaku pada deployment yang sedang berjalan;
+  - env terbaca tetapi kueri gagal → periksa project Neon aktif, kredensial,
+    dan host; bila pesan menyebut tabel tidak ada, buka `/api/setup?force=1`;
+  - database terhubung tetapi masih kosong → buka `/api/setup?force=1` sekali.
+- Pada server produksi, bila `DATABASE_URL` tidak terbaca sebagai Postgres,
+  bootstrap kini MENCATAT penyebabnya (sebelumnya dilewati diam-diam) sehingga
+  field `galatBootstrap` ikut muncul pada laporan.
+- Protokol diagnosis tetap sama: buka `/api/setup` → salin seluruh JSON-nya.
+- **Penting**: pastikan file `vercel.json` ikut terunggah di GitHub (ada pada
+  akar ZIP). Tanpa file itu, Vercel memakai build command bawaan `package.json`
+  yang menghasilkan keluaran *standalone* khusus sandbox — build dapat gagal,
+  dan region Singapore (sin1) tidak aktif. Cek di GitHub: berkas
+  `vercel.json`, `src/proxy.ts`, dan `scripts/vercel-build.mjs` harus terlihat.
