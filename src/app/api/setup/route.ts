@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server'
-import { ensureDbReady, periksaUlangDb, bacaVersiSkema, VERSI_SKEMA } from '@/lib/bootstrap'
+import {
+  ensureDbReady,
+  periksaUlangDb,
+  bacaVersiSkema,
+  bacaGalatBootstrap,
+  VERSI_SKEMA,
+} from '@/lib/bootstrap'
 import { db } from '@/lib/db'
 
 /**
@@ -27,6 +33,7 @@ export async function GET(request: Request) {
     const akun = await db.user.count().catch(() => -1)
     const pengajuan = await db.pengajuan.count().catch(() => -1)
     const tersimpan = await bacaVersiSkema().catch(() => null)
+    const galat = bacaGalatBootstrap()
 
     if (akun > 0) {
       return NextResponse.json({
@@ -35,6 +42,7 @@ export async function GET(request: Request) {
         pengajuan,
         versiSkema: tersimpan ?? 'belum tercatat',
         versiDiharapkan: VERSI_SKEMA,
+        ...(galat ? { catatan: `Sebagian pengisian data (seed) gagal: ${galat}` } : {}),
         pesan: force
           ? 'Database diperiksa ulang secara paksa (force). Struktur disesuaikan kembali. Silakan login dengan akun demo (sandi: kredens123).'
           : 'Database siap. Silakan login dengan akun demo (sandi: kredens123).',
@@ -46,8 +54,9 @@ export async function GET(request: Request) {
         ok: false,
         akun,
         versiSkema: tersimpan ?? 'belum tercatat',
+        ...(galat ? { galatBootstrap: galat } : {}),
         pesan:
-          'Database belum terisi. Periksa DATABASE_URL pada Environment Variables Vercel (harus connection string Neon yang berawalan postgresql://), tunggu 1 menit, lalu buka halaman ini lagi.',
+          'Database belum terisi. Periksa DATABASE_URL pada Environment Variables Vercel (harus connection string Neon yang berawalan postgresql://), tunggu 1 menit, lalu buka halaman ini lagi. Bila tetap gagal, buka /api/setup?force=1 dan/atau periksa Runtime Logs Vercel (cari baris [bootstrap]).',
       },
       { status: 500 },
     )

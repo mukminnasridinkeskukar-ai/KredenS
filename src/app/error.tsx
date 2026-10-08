@@ -42,6 +42,21 @@ export default function ErrorHalaman({
         <Button onClick={reset} className="mt-5 min-h-[40px]">
           <RefreshCw className="h-4 w-4" /> Coba Lagi
         </Button>
+        <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+          Petunjuk pengelola: bila galat terus muncul setelah pembaruan, buka{' '}
+          <a href="/api/setup" className="font-medium text-primary underline underline-offset-2">
+            /api/setup
+          </a>{' '}
+          — bila tertulis <span className="font-mono">ok: false</span>, buka{' '}
+          <a
+            href="/api/setup?force=1"
+            className="font-medium text-primary underline underline-offset-2"
+          >
+            /api/setup?force=1
+          </a>{' '}
+          sekali, tunggu hingga muncul <span className="font-mono">ok: true</span>, lalu login
+          kembali.
+        </p>
       </div>
     </div>
   )

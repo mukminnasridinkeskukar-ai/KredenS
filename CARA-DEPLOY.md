@@ -300,3 +300,22 @@ muncul `An error occurred in the Server Components render... A digest property..
 - Cara pembaruan sama seperti biasa: timpa file yang berubah di GitHub dengan
   isi ZIP terbaru → commit → Vercel deploy ulang otomatis.
 
+**11. Pembaruan versi 1.2.5 — diagnosis mandiri saat ada galat setelah deploy**
+- Halaman galat aplikasi kini menampilkan **tautan pemulihan langsung**: buka
+  `/api/setup`; bila tertulis `ok: false`, buka `/api/setup?force=1` sekali
+  sampai muncul `ok: true`, lalu login kembali — selain kode galat yang sudah
+  ditampilkan sebelumnya.
+- `/api/setup` kini melaporkan penyebab teknis bila penyiapan database gagal:
+  field **`galatBootstrap`** (pada `ok: false`) atau **`catatan`** (pada
+  `ok: true`, bila sebagian pengisian data gagal). Cukup salin-tempel pesan
+  tersebut saat melapor — tidak perlu membaca log server.
+- Bootstrap diperkuat: penanda struktur database kini disimpan **setelah
+  seluruh tabel dibuat dan sebelum pengisian data demo**, sehingga kegagalan
+  pengisian data tidak lagi (a) membuat halaman crash karena struktur kurang,
+  maupun (b) memicu pengulangan seluruh DDL pada setiap server menyala. Tiap
+  langkah pengisian data dijaga sendiri-sendiri — satu langkah gagal tidak
+  menggagalkan langkah lainnya.
+- Bila galat masih muncul setelah langkah pemulihan: Vercel → tab
+  **Deployments** → pilih deployment terbaru → **Runtime Logs** → cari baris
+  `[bootstrap]` atau `Error`, salin dan laporkan beserta kode galatnya.
+

@@ -36,6 +36,19 @@ import { seedDemo, seedKewenanganTemplate, seedSuperadmin, seedPenugasanDemo, mi
 const KEY_VERSI = 'schema_version'
 export const VERSI_SKEMA = '3'
 
+/** Penyebab kegagalan bootstrap terakhir (untuk diagnosis jarak jauh via /api/setup). */
+let galatTerakhir: string | null = null
+
+/** Baca penyebab kegagalan bootstrap terakhir (null bila tidak ada). */
+export function bacaGalatBootstrap(): string | null {
+  return galatTerakhir
+}
+
+function catatGalat(label: string, err: unknown): void {
+  const pesan = String((err as Error)?.message ?? err)
+  galatTerakhir = `${label}: ${pesan}`.slice(0, 280)
+}
+
 let selesai = false
 let inFlight: Promise<void> | null = null
 
@@ -80,7 +93,7 @@ async function simpanVersiSkema(): Promise<void> {
   )
 }
 
-async function jalankan(): Promise<void> {
+async function jalankanDdl(): Promise<void> {
   // 1) Pastikan semua tabel ada. DDL bersifat idempoten (struktur yang sudah
   //    ada diabaikan), sehingga aman dijalankan juga pada deployment lama —
   //    tabel baru (mis. KewenanganTemplate) otomatis ikut terpasang.
@@ -96,29 +109,53 @@ async function jalankan(): Promise<void> {
 
   // 1b) Tabel penanda versi skema (idempoten) — dipakai jalur cepat boot.
   await db.$executeRawUnsafe(DDL_PENANDA)
+}
 
-  // 2) Isi data demo bila database masih kosong
+/** Jalankan seluruh langkah seed satu per satu — kegagalan satu langkah
+ *  TIDAK menggagalkan langkah lain (semua idempoten, bisa dicoba ulang via
+ *  /api/setup?force=1). */
+async function jalankanSeed(): Promise<void> {
+  async function coba(label: string, langkah: () => Promise<void>): Promise<void> {
+    try {
+      await langkah()
+    } catch (err) {
+      catatGalat(`seed/${label}`, err)
+      console.error(`[bootstrap] Langkah seed "${label}" gagal (dilewati, coba lagi via /api/setup?force=1):`, err)
+    }
+  }
+
   const jumlah = await db.user.count()
   if (jumlah === 0) {
     console.log('[bootstrap] Database kosong — mengisi akun & data demo...')
-    const hasil = await seedDemo()
-    console.log(`[bootstrap] Selesai: ${hasil.akun} akun, pengajuan demo: ${hasil.pengajuanBaru.join(', ') || '(sudah ada)'}`)
-  } else {
-    // Deployment lama: pastikan tabel template kewenangan terisi
-    // (idempoten — hanya mengisi bila masih kosong) dan akun superadmin
-    // tersedia (deployment lama tidak pernah menjalankan seedDemo penuh).
+    await coba('seedDemo', async () => {
+      const hasil = await seedDemo()
+      console.log(`[bootstrap] Selesai: ${hasil.akun} akun, pengajuan demo: ${hasil.pengajuanBaru.join(', ') || '(sudah ada)'}`)
+    })
+    return
+  }
+
+  // Deployment lama: pastikan tabel template kewenangan terisi
+  // (idempoten — hanya mengisi bila masih kosong) dan akun superadmin
+  // tersedia (deployment lama tidak pernah menjalankan seedDemo penuh).
+  await coba('seedKewenanganTemplate', async () => {
     await seedKewenanganTemplate()
+  })
+  await coba('seedSuperadmin', async () => {
     const sa = await seedSuperadmin()
     if (sa.dibuat) console.log('[bootstrap] Akun superadmin dibuat untuk deployment lama.')
-    // Deployment lama: pengajuan demo yang sudah melewati verifikasi diberi
-    // penugasan asesor agar tetap dinilai sesuai aturan baru.
+  })
+  // Deployment lama: pengajuan demo yang sudah melewati verifikasi diberi
+  // penugasan asesor agar tetap dinilai sesuai aturan baru.
+  await coba('seedPenugasanDemo', async () => {
     const tg = await seedPenugasanDemo()
     if (tg.dibuat) console.log('[bootstrap] Penugasan asesor demo dibuat untuk deployment lama.')
-    // Deployment lama: master data TempatKerja dibuat dari nilai teks yang
-    // sudah ada (biodata asesi & akun pimpinan) lalu dihubungkan via ID.
+  })
+  // Deployment lama: master data TempatKerja dibuat dari nilai teks yang
+  // sudah ada (biodata asesi & akun pimpinan) lalu dihubungkan via ID.
+  await coba('migrasiTempatKerja', async () => {
     const tk = await migrasiTempatKerja()
     if (tk.terhubung > 0) console.log(`[bootstrap] Tempat kerja: ${tk.dibuat} dibuat, ${tk.terhubung} terhubung.`)
-  }
+  })
 }
 
 /**
@@ -147,11 +184,23 @@ export function ensureDbReady(): Promise<void> {
     console.log(
       `[bootstrap] Menyiapkan struktur database (penanda skema: ${tersimpan ?? 'belum ada'} -> ${VERSI_SKEMA})...`,
     )
-    await jalankan()
+    // 1) Struktur dulu — begitu selesai, halaman TIDAK AKAN crash karena
+    //    tabel/kolom kurang. Penanda langsung disimpan sebelum seed agar
+    //    kegagalan seed (data, bukan struktur) tidak membuat boot berikutnya
+    //    mengulang seluruh DDL.
+    await jalankanDdl()
     await simpanVersiSkema()
     selesai = true
+    // 2) Seed data demo / pelengkap deployment lama — best-effort.
+    try {
+      await jalankanSeed()
+    } catch (err) {
+      catatGalat('seed', err)
+      console.error('[bootstrap] Seed gagal (struktur tetap siap):', err)
+    }
   })()
     .catch((err) => {
+      catatGalat('bootstrap', err)
       console.error('[bootstrap] Gagal menyiapkan database:', err)
     })
     .finally(() => {
@@ -168,6 +217,7 @@ export function ensureDbReady(): Promise<void> {
  */
 export async function periksaUlangDb(): Promise<void> {
   selesai = false
+  galatTerakhir = null
   await resetPenandaSkema()
   return ensureDbReady()
 }
