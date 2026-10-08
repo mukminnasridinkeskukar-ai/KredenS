@@ -286,3 +286,17 @@ muncul `An error occurred in the Server Components render... A digest property..
 - Urutan pembaruan: unggah isi ZIP v1.2.3 ke GitHub (timpa file yang berubah,
   hapus `src/middleware.ts` bila masih ada) → tunggu deploy → selesai.
 
+**10. Pembaruan versi 1.2.4 — panel "Dokumen Pindaian Masuk" untuk Superadmin**
+- Halaman **Semua Pengajuan** superadmin kini memiliki:
+  1) kolom **Dokumen** pada tabel — badge `SPK` / `RKK` hijau-biru untuk pengajuan
+     yang pindaianya sudah terunggah (tanpa perlu membuka rincian); dan
+  2) panel **Dokumen Pindaian Masuk (SPK & RKK)** — seluruh pindaian yang masuk
+     dari seluruh pengajuan, urut terbaru, lengkap dengan kode pengajuan, nama
+     asesi, status, dan tombol **Lihat/Unduh** langsung (10 terbaru; jumlah
+     seluruhnya tertera pada badge).
+- Alur pimpinan fasyankes & asesi tidak berubah: daftar pimpinan tetap
+  menampilkan kolom "Dokumen SPK", tombol unggah tetap di halaman detail
+  (klik **Proses**), dan asesi tetap mengunduh dari menu **SPK dan RKK**.
+- Cara pembaruan sama seperti biasa: timpa file yang berubah di GitHub dengan
+  isi ZIP terbaru → commit → Vercel deploy ulang otomatis.
+
