@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireSession } from '@/lib/api-guard'
-import { verifyPassword, hashPassword, enkripsiSandi } from '@/lib/password'
+import { cocokkanSandi, hashPassword, enkripsiSandi } from '@/lib/password'
 
 // PUT /api/akun/password — ganti kata sandi
 export async function PUT(req: NextRequest) {
@@ -17,7 +17,9 @@ export async function PUT(req: NextRequest) {
 
   const user = await db.user.findUnique({ where: { id: guard.session.user.id } })
   if (!user) return NextResponse.json({ error: 'Akun tidak ditemukan' }, { status: 404 })
-  if (!verifyPassword(sandiLama, user.passwordHash))
+  // v1.3.1: cocokkanSandi juga mengenali sandi polos yang diketik manual di
+  // database, sehingga akun tersebut tetap dapat mengganti sandinya sendiri.
+  if (!cocokkanSandi(sandiLama, user.passwordHash))
     return NextResponse.json({ error: 'Kata sandi lama tidak sesuai' }, { status: 400 })
 
   await db.user.update({

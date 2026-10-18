@@ -12,6 +12,7 @@ export const metadata = { title: 'Semua Pengajuan — KREDENS' }
 const LABEL_DOKUMEN: Record<string, string> = {
   SPK: 'SPK — Surat Penugasan Klinis',
   RKK: 'RKK — Rekomendasi Kewenangan Klinis',
+  FORM_KEWENANGAN: 'Formulir Kewenangan Klinis (bertanda tangan)',
 }
 
 function ukuranTeks(bait: number): string {
@@ -118,7 +119,9 @@ export default async function SemuaDataPage() {
                       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                         d.jenis === 'SPK'
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'border-sky-200 bg-sky-50 text-sky-700'
+                          : d.jenis === 'FORM_KEWENANGAN'
+                            ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                            : 'border-sky-200 bg-sky-50 text-sky-700'
                       }`}
                     >
                       {d.jenis}

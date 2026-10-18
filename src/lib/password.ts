@@ -82,3 +82,28 @@ export function verifyPassword(password: string, stored: string): boolean {
     return false
   }
 }
+
+/**
+ * v1.3.1 — Jalur PEMULIHAN AKSES: mencocokkan sandi dengan nilai pada kolom
+ * passwordHash, mendukung DUA bentuk tersimpan:
+ *  1. `scrypt:...`  — format normal (hash satu-arah); diverifikasi scrypt.
+ *  2. sandi polos   — bila sandi pernah diketik LANGSUNG di tabel database
+ *     (mis. lewat konsol Neon) tanpa alat hash. Sebelum v1.3.1 bentuk ini
+ *     selalu gagal login; kini cocok secara langsung, dan authorize() akan
+ *     meng-upgrade-nya otomatis menjadi hash scrypt saat login pertama.
+ * Dipakai oleh login (auth.ts), ganti sandi sendiri, dan cek-akun agar
+ * perilaku konsisten di seluruh titik verifikasi.
+ */
+export function cocokkanSandi(
+  sandi: string,
+  tersimpan: string | null | undefined,
+): boolean {
+  if (!sandi || !tersimpan) return false
+  if (tersimpan.startsWith('scrypt:')) return verifyPassword(sandi, tersimpan)
+  return sandi === tersimpan.trim()
+}
+
+/** Benarkah nilai passwordHash masih sandi polos (bukan hash scrypt)? */
+export function adalahSandiPolos(tersimpan: string | null | undefined): boolean {
+  return Boolean(tersimpan) && !tersimpan!.startsWith('scrypt:')
+}

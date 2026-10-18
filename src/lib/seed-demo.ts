@@ -5,7 +5,13 @@
  * Semua operasi idempoten: aman dijalankan berulang.
  */
 import { db } from '@/lib/db'
-import { hashPassword, enkripsiSandi, dekripsiSandi, verifyPassword } from '@/lib/password'
+import {
+  hashPassword,
+  enkripsiSandi,
+  dekripsiSandi,
+  verifyPassword,
+  adalahSandiPolos,
+} from '@/lib/password'
 import { TEMPLATE_KEWENANGAN } from '@/lib/kewenangan-template-data'
 
 const PASS = 'kredens123'
@@ -385,7 +391,11 @@ export async function seedSuperadmin(): Promise<{ dibuat: boolean }> {
  * - Belum ber-salinan, atau salinannya tak terbaca (mis. NEXTAUTH_SECRET
  *   pernah diganti), DAN sandinya masih sandi demo bawaan (kredens123)
  *   → salinan diisi ulang dengan kunci sekarang.
- * - Sandi non-demo memang tidak dapat dipulihkan dari hash satu-arah;
+ * - v1.3.1: akun ber-sandi POLOS (diketik manual di tabel database, mis.
+ *   via konsol Neon) dapat dibaca langsung — salinannya diisi agar superadmin
+ *   dapat melihatnya tanpa menunggu akun bersangkutan login. Hash aslinya
+ *   TIDAK diubah di sini; upgrade ke hash scrypt terjadi otomatis saat login.
+ * - Sandi non-demo ber-hash memang tidak dapat dipulihkan dari hash satu-arah;
  *   superadmin tinggal memakai fitur Reset Sandi untuk akun tersebut.
  */
 export async function backfillSandiTersimpan(): Promise<{ diisi: number }> {
@@ -396,6 +406,18 @@ export async function backfillSandiTersimpan(): Promise<{ diisi: number }> {
   for (const u of daftar) {
     // Salinan sudah ada dan terbaca dengan kunci sekarang — lewati.
     if (dekripsiSandi(u.sandiTersimpan)) continue
+    // v1.3.1 — sandi polos hasil pengetikan manual di database: nilainya
+    // dapat dibaca langsung, cukup salin terenkripsi.
+    if (adalahSandiPolos(u.passwordHash)) {
+      const polos = u.passwordHash.trim()
+      if (!polos) continue
+      await db.user.update({
+        where: { id: u.id },
+        data: { sandiTersimpan: enkripsiSandi(polos) },
+      })
+      diisi++
+      continue
+    }
     if (verifyPassword(PASS, u.passwordHash)) {
       await db.user.update({
         where: { id: u.id },

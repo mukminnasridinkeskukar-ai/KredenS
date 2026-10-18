@@ -3,7 +3,8 @@ import { db } from '@/lib/db'
 
 /**
  * Helper bersama untuk fitur unggah dokumen pengajuan (SPK oleh pimpinan
- * fasyankes, RKK oleh ketua tim kredensial). Dokumen disimpan sebagai BLOB
+ * fasyankes, RKK oleh ketua tim kredensial, sejak v1.3.2 juga Formulir
+ * Kewenangan Klinis bertanda tangan oleh asesi). Dokumen disimpan sebagai BLOB
  * di tabel DokumenPengajuan — satu dokumen aktif per (pengajuan, jenis);
  * unggah ulang menimpa dokumen sebelumnya.
  *
@@ -25,7 +26,7 @@ export const DOKUMEN_TIPE_OK: Record<string, string> = {
   'image/webp': 'WebP',
 }
 
-export type JenisDokumen = 'SPK' | 'RKK'
+export type JenisDokumen = 'SPK' | 'RKK' | 'FORM_KEWENANGAN'
 
 export type HasilSimpan =
   | { ok: true; dokumen: { id: string; namaFile: string; ukuran: number; tipeFile: string } }

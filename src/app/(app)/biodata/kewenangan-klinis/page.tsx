@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -46,6 +46,9 @@ import {
   Search,
   ClipboardList,
   X,
+  Download,
+  Upload,
+  FileCheck2,
 } from 'lucide-react'
 import { KODE_DIMINTA, KODE_REKOMENDASI } from '@/lib/constants'
 
@@ -59,6 +62,19 @@ type TemplateResp = {
   profesi: string | null; sedia: boolean; total: number
   items: TemplateItem[]; pesan?: string
 }
+// v1.3.2 — status Formulir Kewenangan Klinis terunggah pada pengajuan terpilih
+type FormulirStatus = {
+  ada: boolean
+  dokumen?: { id: string; namaFile: string; ukuran: number; tipeFile: string; updatedAt: string }
+}
+
+function ukuranTeks(n: number): string {
+  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+}
+
+function formatTanggal(s: string): string {
+  return new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+}
 
 const MAX_TAMPIL = 100
 
@@ -69,6 +85,11 @@ export default function KewenanganKlinisPage() {
   const [loading, setLoading] = useState(true)
   const [template, setTemplate] = useState<TemplateResp | null>(null)
   const [busy, setBusy] = useState(false)
+
+  // v1.3.2 — formulir kewenangan klinis: unduh PDF & unggah bertanda tangan
+  const [formulir, setFormulir] = useState<FormulirStatus | null>(null)
+  const [mengunggah, setMengunggah] = useState(false)
+  const unggahRef = useRef<HTMLInputElement>(null)
 
   // dialog manual (tambah/sunting)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -111,6 +132,14 @@ export default function KewenanganKlinisPage() {
     fetch(`/api/pengajuan/${selected}/kewenangan`).then(async (res) => {
       if (res.ok && !cancelled) setItems(await res.json())
     })
+    // v1.3.2 — status formulir bertanda tangan pengajuan ini
+    fetch(`/api/asesi/formulir-kewenangan?pengajuanId=${selected}`)
+      .then(async (res) => {
+        if (!cancelled) setFormulir(res.ok ? await res.json() : { ada: false })
+      })
+      .catch(() => {
+        if (!cancelled) setFormulir({ ada: false })
+      })
     return () => {
       cancelled = true
     }
@@ -243,6 +272,37 @@ export default function KewenanganKlinisPage() {
     }
   }
 
+  // v1.3.2 — unggah formulir kewenangan klinis yang sudah diisi & ditandatangani
+  async function unggahFormulir(file: File) {
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ukuran file maksimal 5 MB.')
+      return
+    }
+    setMengunggah(true)
+    try {
+      const res = await fetch(`/api/asesi/formulir-kewenangan?pengajuanId=${selected}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/pdf',
+          'X-File-Name': encodeURIComponent(file.name),
+        },
+        body: await file.arrayBuffer(),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        toast.success(data?.pesan ?? 'Formulir berhasil diunggah.')
+        const s = await fetch(`/api/asesi/formulir-kewenangan?pengajuanId=${selected}`)
+        if (s.ok) setFormulir(await s.json())
+      } else {
+        toast.error(data?.error ?? 'Gagal mengunggah formulir.')
+      }
+    } catch {
+      toast.error('Gagal mengunggah formulir — coba lagi.')
+    } finally {
+      setMengunggah(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -253,13 +313,48 @@ export default function KewenanganKlinisPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Rincian Kewenangan Klinis</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Daftar diagnosa/keterampilan yang Anda usulkan, mengacu pada daftar Kewenangan Klinis
-          yang ditetapkan Kepala Dinas Kesehatan Kabupaten Kutai Kartanegara.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Rincian Kewenangan Klinis</h1>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+            Daftar diagnosa/keterampilan yang Anda usulkan, mengacu pada daftar Kewenangan Klinis
+            yang ditetapkan Kepala Dinas Kesehatan Kabupaten Kutai Kartanegara.
+          </p>
+        </div>
+        {/* v1.3.2 — unduh formulir PDF & unggah formulir bertanda tangan (kanan atas) */}
+        {pengajuanList.length > 0 && (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <a href={`/api/pengajuan/${selected}/kewenangan/formulir`}>
+                <Download className="mr-1.5 h-4 w-4" /> Unduh Formulir (PDF)
+              </a>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => unggahRef.current?.click()}
+              disabled={mengunggah}
+            >
+              {mengunggah ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="mr-1.5 h-4 w-4" />
+              )}
+              Unggah Formulir
+            </Button>
+          </div>
+        )}
       </div>
+      <input
+        ref={unggahRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void unggahFormulir(f)
+        }}
+      />
 
       {pengajuanList.length === 0 ? (
         <Card>
@@ -292,6 +387,37 @@ export default function KewenanganKlinisPage() {
               </SelectContent>
             </Select>
           </div>
+
+          {/* v1.3.2 — status formulir bertanda tangan */}
+          {formulir?.ada && formulir.dokumen && (
+            <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2">
+                <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-medium">Formulir bertanda tangan sudah diunggah</p>
+                  <p className="text-xs text-emerald-800">
+                    {formulir.dokumen.namaFile} · {ukuranTeks(formulir.dokumen.ukuran)} ·{' '}
+                    {formatTanggal(formulir.dokumen.updatedAt)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Button size="sm" variant="outline" asChild>
+                  <a href={`/api/dokumen/${formulir.dokumen.id}`} target="_blank">
+                    Lihat
+                  </a>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => unggahRef.current?.click()}
+                  disabled={mengunggah}
+                >
+                  Ganti
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Sumber template sesuai profesi pada Riwayat Hidup */}
           {template && (

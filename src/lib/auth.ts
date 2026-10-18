@@ -1,7 +1,13 @@
 import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { db } from '@/lib/db'
-import { verifyPassword } from '@/lib/password'
+import {
+  cocokkanSandi,
+  adalahSandiPolos,
+  hashPassword,
+  enkripsiSandi,
+} from '@/lib/password'
+import { cariPenggunaByEmail } from '@/lib/cari-user'
 import { ensureDbReady } from '@/lib/bootstrap'
 
 export const authOptions: NextAuthOptions = {
@@ -20,11 +26,31 @@ export const authOptions: NextAuthOptions = {
         // Auto-setup produksi: buat tabel + data demo bila database masih kosong.
         // Idempoten — setelah eksekusi pertama, panggilan berikutnya tanpa biaya.
         await ensureDbReady()
-        const user = await db.user.findUnique({
-          where: { email: credentials.email.toLowerCase().trim() },
-        })
+        const kunciEmail = credentials.email.toLowerCase().trim()
+        // v1.3.1 — pencarian email tidak case-sensitive (helper bersama dengan
+        // /api/cek-akun): menangkap akun yang dibuat manual di konsol database
+        // dengan huruf besar/bercampur, mis. "SuperAdmin@Kredens.go.id".
+        const user = await cariPenggunaByEmail(kunciEmail)
         if (!user || !user.isActive) return null
-        if (!verifyPassword(credentials.password, user.passwordHash)) return null
+        const sah = cocokkanSandi(credentials.password, user.passwordHash)
+        if (!sah) return null
+        // v1.3.1 — PEMULIHAN AKSES: bila passwordHash masih sandi polos (dulunya
+        // diketik langsung di tabel database, mis. via konsol Neon), upgrade
+        // OTOMATIS menjadi hash scrypt yang aman + isi salinan terenkripsi agar
+        // sandi itu juga dapat dilihat superadmin. Terjadi satu kali saat login
+        // pertama; login berikutnya memakai jalur hash normal.
+        if (adalahSandiPolos(user.passwordHash)) {
+          await db.user.update({
+            where: { id: user.id },
+            data: {
+              passwordHash: hashPassword(credentials.password),
+              sandiTersimpan: enkripsiSandi(credentials.password),
+            },
+          })
+          console.log(
+            `[audit] ${new Date().toISOString()} — sandi polos akun ${user.email} (dibuat manual di database) di-upgrade otomatis ke hash scrypt saat login`,
+          )
+        }
         return {
           id: user.id,
           email: user.email,

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { verifyPassword } from '@/lib/password'
+import { cocokkanSandi } from '@/lib/password'
+import { cariPenggunaByEmail } from '@/lib/cari-user'
 
 /**
  * POST /api/cek-akun — membantu halaman login menampilkan pesan yang tepat.
  * Mengembalikan status spesifik HANYA bila email + kata sandi cocok,
  * sehingga tidak membuka celah pembobolan (menebak email terdaftar).
+ * v1.3.1: memakai cocokkanSandi agar akun ber-sandi polos (dibuat manual di
+ * database) juga dikenali statusnya dengan benar sebelum login.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
@@ -16,8 +18,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: 'TIDAK_COCOK' })
   }
 
-  const user = await db.user.findUnique({ where: { email } })
-  if (!user || !verifyPassword(kataSandi, user.passwordHash)) {
+  // v1.3.1: pencarian email tidak case-sensitive (akun dibuat manual di
+  // database dengan huruf besar tetap dikenali).
+  const user = await cariPenggunaByEmail(email)
+  if (!user || !cocokkanSandi(kataSandi, user.passwordHash)) {
     return NextResponse.json({ status: 'TIDAK_COCOK' })
   }
 

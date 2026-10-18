@@ -306,3 +306,78 @@ muncul `An error occurred in the Server Components render... A digest property..
   (baris `[audit]`) — dapat ditelusuri lewat Vercel → Deployments → Runtime Logs.
 - Pembaruan struktur database (kolom baru pada tabel User) berjalan otomatis
   saat deployment baru menyala, atau sekali lewat `/api/setup?force=1`.
+
+**14. Pembaruan versi 1.3.1 — Pemulihan akses: sandi yang dibuat/diubah langsung di tabel Neon kini bisa dipakai masuk**
+
+*Situasi yang sebelumnya gagal:* sandi superadmin dibuat atau diubah dengan
+mengetiknya langsung pada tabel `User` di Neon Console (SQL Editor), mis.
+
+```sql
+UPDATE "User" SET "passwordHash" = 'SandiBaruSaya123'
+WHERE "email" = 'superadmin@kredens.go.id';
+```
+
+Pada versi lama login PASTI gagal ("Email atau kata sandi tidak sesuai")
+walaupun sandinya benar, karena kolom `passwordHash` berisi **sandi polos**
+bukan hash scrypt milik aplikasi. Kini (v1.3.1) sudah diperbaiki:
+
+- **Sandi polos di database dikenali saat login** — pada percobaan masuk
+  pertama, sandi tersebut otomatis di-upgrade menjadi hash scrypt yang aman
+  (terjadi sekali, tanpa langkah tambahan), lalu login berjalan normal.
+- **Salinannya ikut terisi** — sandi tersebut juga langsung terlihat oleh
+  Superadmin di menu **Kelola Akun** (fitur lihat sandi v1.3.0).
+- **Email tidak lagi memedulikan huruf besar/kecil** — akun yang dibuat
+  manual dengan email `SuperAdmin@Kredens.GO.ID` tetap dapat masuk meski
+  diketik `superadmin@kredens.go.id`.
+
+**Resep pemulihan superadmin (±2 menit):**
+
+1. *Bila sudah memakai ZIP v1.3.1 (atau lebih baru):* di Neon Console →
+   SQL Editor, set sandi pilihan Anda sebagai teks biasa:
+
+   ```sql
+   UPDATE "User"
+   SET "passwordHash" = 'SandiBaruSaya123', "isActive" = true,
+       "role" = 'SUPERADMIN'
+   WHERE LOWER("email") = 'superadmin@kredens.go.id';
+   ```
+
+   Lalu masuk ke aplikasi memakai sandi `SandiBaruSaya123` — selesai;
+   sistem mengamankannya otomatis setelah login.
+
+2. *Bila aplikasi masih versi lama (sebelum 1.3.1):* jalankan sekali file
+   **sql/superadmin-neon.sql** (ada di dalam ZIP) di Neon Console — sandi
+   kembali ke `kredens123` dengan hash yang benar — lalu perbarui aplikasi
+   ke ZIP v1.3.1 dan ganti sandi lewat menu **Akun Saya → Keamanan**.
+
+**Checklist bila login superadmin masih gagal:**
+- `NEXTAUTH_URL` di Vercel harus sama persis dengan alamat situs
+  (tanpa garis miring di akhir) — setelah diubah, **Redeploy**.
+- Pastikan baris akun memiliki `"role" = 'SUPERADMIN'` dan
+  `"isActive" = true`.
+- Pastikan email yang diketik memakai domain yang benar
+  (`@kredens.go.id`).
+- Cek log server (Vercel → Deployments → Runtime Logs): baris
+  `[audit] ... di-upgrade otomatis ke hash scrypt` menandakan jalur
+  pemulihan bekerja.
+
+**15. Pembaruan versi 1.3.2 — Akun Asesi: unduh & unggah Formulir Kewenangan Klinis**
+- Pada menu **Rincian Kewenangan Klinis** (asesi), kanan atas kini tersedia dua tombol:
+  1. **Unduh Formulir (PDF)** — formulir siap cetak berisi daftar kewenangan klinis yang
+     diusulkan pada pengajuan terpilih. Kolomnya sama persis dengan tabel pada layar:
+     **No | Kode | Daftar Diagnosa/Keterampilan | Diminta | Rekomendasi** (kolom Rekomendasi
+     dibiarkan kosong bila penilaian tim belum ada — sebagai ruang isian manual di kertas),
+     dilengkapi keterangan kode Diminta serta **blok tanda tangan Asesi dan Asesor
+     Kredensial** di bagian bawah halaman terakhir. Berkas bernama
+     `Formulir-Kewenangan-Klinis-<kode>.pdf` (bisa lebih dari 1 halaman bila item banyak).
+  2. **Unggah Formulir** — memasukkan pindaian formulir yang sudah diisi dan ditandatangani
+     (PDF/JPG/PNG/WebP, maksimal 5 MB). Unggah ulang menimpa berkas sebelumnya.
+- Setelah terunggah, panel hijau **"Formulir bertanda tangan sudah diunggah"** tampil di
+  halaman tersebut dengan tombol **Lihat** (membuka dokumen) dan **Ganti** (unggah ulang).
+- Dokumen ini juga otomatis muncul pada panel **Dokumen Pindaian Masuk** milik Superadmin
+  (menu Semua Pengajuan) dengan badge `FORM_KEWENANGAN`, dan dapat diunduh staf penilai
+  dari rincian pengajuan.
+- Hanya asesi pemilik pengajuan yang dapat mengunduh formulir PDF dan mengunggah;
+  peran lain ditolak (403/404). Tidak ada perubahan struktur database — dokumen memakai
+  tabel DokumenPengajuan yang sudah ada (jenis baru `FORM_KEWENANGAN`), sehingga pembaruan
+  cukup mengunggah isi ZIP seperti biasa.
