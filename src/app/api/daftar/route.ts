@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { hashPassword } from '@/lib/password'
+import { hashPassword, enkripsiSandi } from '@/lib/password'
 
 /**
  * POST /api/daftar — pendaftaran akun mandiri (publik).
@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
     data: {
       email,
       passwordHash: hashPassword(kataSandi),
+      sandiTersimpan: enkripsiSandi(kataSandi),
       nama,
       role: peran,
       instansi: tempatKerja?.nama ?? (instansi || null),

@@ -12,6 +12,7 @@ export default async function PimpinanPage() {
     where: { status: { in: ['KETETAPAN_KADIS', 'SURAT_PENUGASAN', 'SELESAI'] } },
     orderBy: { updatedAt: 'desc' },
     include: {
+      dokumen: { select: { id: true, jenis: true } },
       user: {
         select: {
           nama: true,
@@ -19,7 +20,6 @@ export default async function PimpinanPage() {
           asesiProfile: { select: { tempatKerjaId: true, tempatBekerja: true } },
         },
       },
-      dokumen: { where: { jenis: 'SPK' }, select: { id: true, jenis: true } },
     },
   })
 
@@ -54,10 +54,10 @@ export default async function PimpinanPage() {
       )}
       <DaftarStaf
         judul="Pengajuan Fasyankes Anda"
-        deskripsi="Klik Proses untuk membuka halaman penerbitan SPK: isi data SPK, terbitkan, lalu unggah pindaian dokumen bertanda tangan. Asesi mengunduh pindaian itu dari akunnya (menu SPK dan RKK)."
+        deskripsi="SPK hanya terbit setelah Kepala Dinas menerbitkan surat rekomendasi (tahap KETETAPAN KADIS)."
         daftar={daftar}
         detailBase="/pimpinan"
-        kosong="Belum ada pengajuan fasyankes Anda pada tahap ini. Pengajuan muncul di sini setelah Kepala Dinas menerbitkan surat ketetapan kewenangan klinis (status: Ketetapan Kadis atau setelahnya). Pastikan juga asesi Anda memilih Tempat Bekerja (Fasyankes) yang sama dengan fasyankes yang Anda pimpin pada Biodata - Riwayat Hidup."
+        kosong="Belum ada pengajuan fasyankes Anda pada tahap ini."
         hintStatus="KETETAPAN KADIS / SURAT PENUGASAN"
         tampilkanDokumen
       />

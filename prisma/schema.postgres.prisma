@@ -18,6 +18,7 @@ model User {
   id            String       @id @default(cuid())
   email         String       @unique
   passwordHash  String
+  sandiTersimpan String? // salinan sandi terenkripsi AES-256-GCM (v1.3.0, dibaca superadmin)
   nama          String
   role          String // ASESI | ASESOR | OPERATOR_KREDENSIAL | KETUA_TIM_KREDENSIAL | MITRA_BESTARI | PIMPINAN_FASYANKES | KEPALA_DINAS_KESEHATAN
   nip           String?

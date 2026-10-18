@@ -2,20 +2,24 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { db } from '@/lib/db'
 import { requireApiRole } from '@/lib/role-guard'
-import { hashPassword } from '@/lib/password'
+import { hashPassword, enkripsiSandi, dekripsiSandi } from '@/lib/password'
 import { ROLES, ROLE_LABELS } from '@/lib/constants'
 
 /**
  * Manajemen penuh akun untuk SUPERADMIN (akses penuh semua akun).
  *
- * GET    /api/superadmin/akun  — daftar seluruh akun + jumlah pengajuan
+ * GET    /api/superadmin/akun            — daftar seluruh akun + jumlah pengajuan
+ *        ?sandi=1                        — sertakan sandi (didekripsi) tiap akun
+ *        v1.3.0: HANYA superadmin yang dapat melihat username & sandi seluruh
+ *        akun — route ini ber-guard SUPERADMIN, peran lain ditolak 403.
  * PATCH  { id, aksi, ... }     — aksi: aktifkan | nonaktifkan | peran | data
- * POST   { id, sandiBaru? }    — reset kata sandi (hasil dikirim sekali)
- * DELETE ?id=                  — hapus akun permanen (ikut menghapus
- *                                pengajuan & biodata milik akun tersebut)
+ *                                | lihat-sandi (v1.3.0) | username (v1.3.0)
+ * POST   { id, sandiBaru? }    — reset kata sandi (v1.3.0: salinan terenkripsi
+ *                                ikut diperbarui sehingga dapat dilihat lagi)
+ * DELETE ?id=                  — hapus akun permanen
  *
  * Perlindungan diri: superadmin tidak dapat menonaktifkan, mengganti peran,
- * mereset sandi, atau menghapus akunnya sendiri — mencegah terkunci dari
+ * username, sandi, atau menghapus akunnya sendiri — mencegah terkunci dari
  * sistem. Akun superadmin lain tetap dapat dikelola.
  */
 
@@ -32,10 +36,11 @@ function labelPeran(role: string): string {
   return ROLE_LABELS[role] ?? role
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const guard = await requireApiRole(['SUPERADMIN'])
   if (!guard.ok) return guard.response
 
+  const denganSandi = req.nextUrl.searchParams.get('sandi') === '1'
   const daftar = await db.user.findMany({
     orderBy: [{ isActive: 'asc' }, { createdAt: 'desc' }],
     select: {
@@ -51,9 +56,16 @@ export async function GET() {
       createdAt: true,
       tempatKerjaId: true,
       tempatKerja: { select: { nama: true } },
+      sandiTersimpan: true,
       _count: { select: { pengajuan: true } },
     },
   })
+
+  if (denganSandi) {
+    console.log(
+      `[audit] ${new Date().toISOString()} — superadmin ${guard.user.email} MELIHAT SELURUH SANDI (${daftar.length} akun)`,
+    )
+  }
 
   const statistik = {
     total: daftar.length,
@@ -65,7 +77,19 @@ export async function GET() {
     }, {}),
   }
 
-  return NextResponse.json({ daftar, statistik })
+  return NextResponse.json({
+    daftar: daftar.map((u) => {
+      const { sandiTersimpan, ...baris } = u
+      const sandi = denganSandi ? dekripsiSandi(sandiTersimpan) : null
+      return {
+        ...baris,
+        // salinan terenkripsi TIDAK PERNAH dikirim ke klien mentah
+        sandiAda: Boolean(sandiTersimpan),
+        ...(denganSandi ? { sandi } : {}),
+      }
+    }),
+    statistik,
+  })
 }
 
 export async function PATCH(req: NextRequest) {
@@ -182,6 +206,63 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, pesan: `Data akun ${target.nama} diperbarui.` })
   }
 
+  // v1.3.0 — lihat sandi satu akun (didekripsi dari salinan terenkripsi).
+  if (aksi === 'lihat-sandi') {
+    const sandi = dekripsiSandi(target.sandiTersimpan)
+    console.log(
+      `[audit] ${new Date().toISOString()} — superadmin ${guard.user.email} melihat sandi akun ${target.email}`,
+    )
+    if (!sandi) {
+      return NextResponse.json({
+        ok: true,
+        sandi: null,
+        pesan: 'Sandi akun ini belum tersimpan (akun lama/sandi non-demo). Gunakan Reset Sandi — setelah direset, sandi baru otomatis dapat dilihat di sini.',
+      })
+    }
+    return NextResponse.json({ ok: true, sandi })
+  }
+
+  // v1.3.0 — ganti username (email masuk) milik akun lain.
+  if (aksi === 'username') {
+    if (sendiri) {
+      return NextResponse.json(
+        { error: 'Username akun sendiri diubah dari menu Akun Saya.' },
+        { status: 400 }
+      )
+    }
+    const baru = String(body?.email ?? '').trim().toLowerCase()
+    if (!baru) {
+      return NextResponse.json({ error: 'Username baru wajib diisi.' }, { status: 400 })
+    }
+    if (baru.length < 5 || baru.length > 120) {
+      return NextResponse.json({ error: 'Username harus 5–120 karakter.' }, { status: 400 })
+    }
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(baru)) {
+      return NextResponse.json(
+        { error: 'Format username belum benar — gunakan format email, contoh: nama@kredens.go.id' },
+        { status: 400 }
+      )
+    }
+    if (baru === target.email) {
+      return NextResponse.json({ error: 'Username ini sudah milik akun tersebut.' }, { status: 400 })
+    }
+    const bentrok = await db.user.findUnique({ where: { email: baru }, select: { id: true } })
+    if (bentrok) {
+      return NextResponse.json(
+        { error: `Username "${baru}" sudah dipakai akun lain.` },
+        { status: 400 }
+      )
+    }
+    await db.user.update({ where: { id }, data: { email: baru } })
+    console.log(
+      `[audit] ${new Date().toISOString()} — superadmin ${guard.user.email} mengubah username "${target.email}" menjadi "${baru}"`,
+    )
+    return NextResponse.json({
+      ok: true,
+      pesan: `Username ${target.nama} diubah: ${target.email} → ${baru}. Pengguna harus masuk memakai username baru tersebut.`,
+    })
+  }
+
   return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 })
 }
 
@@ -210,10 +291,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Kata sandi baru minimal 8 karakter.' }, { status: 400 })
   }
 
-  await db.user.update({ where: { id }, data: { passwordHash: hashPassword(sandiBaru) } })
+  await db.user.update({
+    where: { id },
+    data: { passwordHash: hashPassword(sandiBaru), sandiTersimpan: enkripsiSandi(sandiBaru) },
+  })
+  console.log(
+    `[audit] ${new Date().toISOString()} — superadmin ${guard.user.email} MERESET sandi akun ${target.email}`,
+  )
   return NextResponse.json({
     ok: true,
-    pesan: `Kata sandi ${target.nama} (${target.email}) telah direset. Catat sandi baru sekarang — hanya ditampilkan sekali.`,
+    pesan: `Kata sandi ${target.nama} (${target.email}) telah direset. Sandi baru juga tersimpan terenkripsi dan dapat dilihat kapan saja melalui tombol lihat sandi.`,
     sandiBaru,
   })
 }

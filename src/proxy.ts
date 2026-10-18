@@ -1,13 +1,12 @@
-/**
- * Proxy Next.js 16 (konvensi baru yang menggantikan "middleware" —
- * peringatan deprecated pada build log hilang sejak file ini diberi nama
- * proxy.ts pada v1.2.2).
- *
- * Guard sesi: semua halaman dalam matcher wajib login; pengunjung tanpa
- * sesi dialihkan ke /login dengan callbackUrl agar kembali ke halaman tujuan.
- */
+import { NextRequest, NextResponse } from 'next/server'
 import { withAuth } from 'next-auth/middleware'
 
+/**
+ * Proxy (dulu: middleware) — konvensi Next.js 16: file ini bernama proxy.ts
+ * dan fungsi eksportnya bernama proxy. Melindungi seluruh halaman aplikasi
+ * (di luar /login, /daftar, /api/auth, dan aset publik) sehingga pengunjung
+ * tanpa sesi dialihkan ke halaman masuk.
+ */
 export default withAuth({
   pages: { signIn: '/login' },
 })

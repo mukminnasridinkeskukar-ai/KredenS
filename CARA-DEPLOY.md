@@ -238,54 +238,6 @@ muncul `An error occurred in the Server Components render... A digest property..
   dan di console; sebutkan angka tersebut saat melapor agar mudah dicari di log
   Vercel (tab Deployments → Runtime Logs).
 
-**8. Pembaruan versi 1.2.2 — platform lebih cepat saat "bangun tidur"**
-- Pemeriksaan struktur database saat server menyala diringkas menjadi **1 kueri
-  saja** (sebelumnya ±38 perintah DDL dijalankan ulang di setiap cold start).
-  Caranya: tabel penanda `_kredens_meta` menyimpan versi struktur yang sudah
-  terpasang; bila cocok, bootstrap langsung dilewati. Tabel ini dibuat otomatis
-  pada akses pertama setelah pembaruan — tanpa SQL manual.
-- Akibatnya akses PERTAMA setelah server/DB sepi (idle) menjadi lebih cepat,
-  karena "bangun tidur" tidak lagi dihambat puluhan pemeriksaan DDL lintas region.
-- **Pemulihan paksa:** bila suatu saat struktur database dicurigai rusak/kurang
-  (mis. tabel terhapus tanpa sengaja), buka sekali:
-  `https://alamat-anda/api/setup?force=1` — penanda dihapus, seluruh struktur
-  diperiksa ulang dan dilengkapi otomatis (idempoten, aman).
-- Peringatan *"The middleware file convention is deprecated"* pada build log
-  dirapikan: file `src/middleware.ts` kini bernama `src/proxy.ts` (konvensi
-  resmi Next.js 16). Perilaku guard login tidak berubah.
-- Saran pengaturan agar makin cepat (dilakukan di dashboard, tanpa kode):
-  1) Vercel → Settings → Functions → **Function Region: Singapore (sgp1)** lalu
-  Redeploy (samakan dengan region database Neon Anda, mis. Singapore);
-  2) gunakan **pooled connection string** Neon pada `DATABASE_URL`
-  (host bertambah `-pooler`, tambahkan `&pgbouncer=true` di ujungnya).
-- **Perbaikan tampilan SPK/RKK pada versi ini:** daftar SPK pimpinan fasyankes
-  kini menampilkan kolom status "Dokumen SPK" (Terunggah / Belum diunggah);
-  tombol unggah berada di halaman detail pengajuan (klik **Proses**); dan
-  Superadmin kini dapat melihat & mengunduh seluruh dokumen pindaian (SPK dan
-  RKK) dari menu **Semua Pengajuan -> rincian pengajuan**.
-
-**9. Pembaruan versi 1.2.3 — perbaikan "Build Failed: bun run build exited with 1"**
-- **Penyebab terverifikasi:** saat mengunggah ZIP v1.2.2 ke GitHub lewat web,
-  file lama `src/middleware.ts` dari versi sebelumnya TIDAK ikut terhapus
-  (unggah lewat web GitHub hanya menambah/mengganti, tidak pernah menghapus).
-  Repo menjadi memiliki `middleware.ts` + `proxy.ts` sekaligus, dan Next.js 16
-  menolak membangun dengan pesan:
-  `Error: Both middleware file ... and proxy file ... are detected`.
-- **Perbaikan permanen di GitHub (disarankan):** buka repo GitHub → folder
-  `src` → klik file `middleware.ts` → ikon titik tiga (…) kanan atas →
-  **Delete file** → Commit changes. Vercel otomatis deploy ulang ±1 menit.
-- **Pengaman otomatis (sudah ada di ZIP v1.2.3):** `scripts/vercel-build.mjs`
-  kini mendeteksi dan menghapus file sisa `middleware.ts`/`middleware.js`
-  secara otomatis sebelum build, dengan peringatan di Build Logs — jadi build
-  tidak akan gagal karena bentrok ini lagi walau file lama masih tertinggal.
-- **`vercel.json` baru (masuk ZIP v1.2.3):**
-  1) Build Command resmi menjadi `node scripts/vercel-build.mjs` — tidak perlu
-     lagi mengisi Build Command manual di dashboard (biarkan kosong);
-  2) Region fungsi server **otomatis Singapore (sin1)** — sama dengan region
-     database Neon, membuat respons lebih cepat tanpa pengaturan manual.
-- Urutan pembaruan: unggah isi ZIP v1.2.3 ke GitHub (timpa file yang berubah,
-  hapus `src/middleware.ts` bila masih ada) → tunggu deploy → selesai.
-
 **10. Pembaruan versi 1.2.4 — panel "Dokumen Pindaian Masuk" untuk Superadmin**
 - Halaman **Semua Pengajuan** superadmin kini memiliki:
   1) kolom **Dokumen** pada tabel — badge `SPK` / `RKK` hijau-biru untuk pengajuan
@@ -305,44 +257,52 @@ muncul `An error occurred in the Server Components render... A digest property..
   `/api/setup`; bila tertulis `ok: false`, buka `/api/setup?force=1` sekali
   sampai muncul `ok: true`, lalu login kembali — selain kode galat yang sudah
   ditampilkan sebelumnya.
-- `/api/setup` kini melaporkan penyebab teknis bila penyiapan database gagal:
-  field **`galatBootstrap`** (pada `ok: false`) atau **`catatan`** (pada
-  `ok: true`, bila sebagian pengisian data gagal). Cukup salin-tempel pesan
-  tersebut saat melapor — tidak perlu membaca log server.
-- Bootstrap diperkuat: penanda struktur database kini disimpan **setelah
-  seluruh tabel dibuat dan sebelum pengisian data demo**, sehingga kegagalan
-  pengisian data tidak lagi (a) membuat halaman crash karena struktur kurang,
-  maupun (b) memicu pengulangan seluruh DDL pada setiap server menyala. Tiap
-  langkah pengisian data dijaga sendiri-sendiri — satu langkah gagal tidak
-  menggagalkan langkah lainnya.
-- Bila galat masih muncul setelah langkah pemulihan: Vercel → tab
-  **Deployments** → pilih deployment terbaru → **Runtime Logs** → cari baris
-  `[bootstrap]` atau `Error`, salin dan laporkan beserta kode galatnya.
+- `/api/setup` kini melaporkan penyebab teknis bila penyiapan database gagal.
+- Bootstrap diperkuat: penanda struktur database disimpan **setelah seluruh
+  tabel dibuat dan sebelum pengisian data demo**, sehingga kegagalan pengisian
+  data tidak lagi membuat halaman crash maupun memicu DDL ulang tiap server
+  menyala. Tiap langkah pengisian data dijaga sendiri-sendiri.
+- Bila galat masih muncul: Vercel → **Deployments** → Runtime Logs → cari
+  baris `[bootstrap]`, salin dan laporkan beserta kode galatnya.
 
-
-**12. Pembaruan versi 1.2.6 — /api/setup kini menyebutkan penyebab koneksi gagal**
+**12. Pembaruan versi 1.2.6 — /api/setup menyebutkan penyebab koneksi gagal**
 - Laporan `/api/setup` diperinci sehingga tidak lagi berhenti pada
   `"akun: -1"` tanpa alasan. Bila database tidak terhubung, JSON kini memuat:
-  1) **`konfigurasiDb`** — benar atau tidaknya `DATABASE_URL` terbaca sebagai
-     Postgres, beserta URL tersamar tanpa kredensial
-     (mis. `postgresql://***@ep-xxx-pooler.ap-southeast-1.aws.neon.tech/neondb`);
-  2) **`galatKoneksi`** — pesan asli kueri yang gagal (mis. kredensial salah,
-     host tidak ditemukan, tabel belum ada);
-  3) **`penyebab`** + **`pesan`** — ringkasan dan langkah perbaikan yang
-     disusun otomatis sesuai kasusnya.
-- Tiga kasus yang dibedakan:
-  - `DATABASE_URL` kosong / bukan `postgresql://` → langkah mengisi env var di
-    Vercel **lalu WAJIB Redeploy** — perubahan Environment Variables tidak
-    berlaku pada deployment yang sedang berjalan;
-  - env terbaca tetapi kueri gagal → periksa project Neon aktif, kredensial,
-    dan host; bila pesan menyebut tabel tidak ada, buka `/api/setup?force=1`;
-  - database terhubung tetapi masih kosong → buka `/api/setup?force=1` sekali.
-- Pada server produksi, bila `DATABASE_URL` tidak terbaca sebagai Postgres,
-  bootstrap kini MENCATAT penyebabnya (sebelumnya dilewati diam-diam) sehingga
-  field `galatBootstrap` ikut muncul pada laporan.
-- Protokol diagnosis tetap sama: buka `/api/setup` → salin seluruh JSON-nya.
-- **Penting**: pastikan file `vercel.json` ikut terunggah di GitHub (ada pada
-  akar ZIP). Tanpa file itu, Vercel memakai build command bawaan `package.json`
-  yang menghasilkan keluaran *standalone* khusus sandbox — build dapat gagal,
-  dan region Singapore (sin1) tidak aktif. Cek di GitHub: berkas
-  `vercel.json`, `src/proxy.ts`, dan `scripts/vercel-build.mjs` harus terlihat.
+  1) **`konfigurasiDb`** — benar/tidaknya `DATABASE_URL` terbaca sebagai
+     Postgres, beserta URL tersamar tanpa kredensial;
+  2) **`galatKoneksi`** — pesan asli kueri yang gagal;
+  3) **`penyebab`** + **`pesan`** — ringkasan dan langkah perbaikan otomatis
+     sesuai kasusnya.
+- Tiga kasus dibedakan: `DATABASE_URL` kosong/bukan postgres (→ isi env var
+  lalu **WAJIB Redeploy**), env terbaca tetapi kueri gagal (→ cek Neon aktif,
+  kredensial, host), database terhubung tetapi kosong (→ `/api/setup?force=1`).
+- **Penting**: pastikan `vercel.json`, `src/proxy.ts`, dan
+  `scripts/vercel-build.mjs` ikut terunggah di GitHub (semuanya ada pada akar
+  ZIP). Tanpa `vercel.json`, build Vercel memakai command bawaan yang tidak
+  sesuai dan region Singapore (sin1) tidak aktif.
+
+**13. Pembaruan versi 1.3.0 — Superadmin: lihat & kelola username/sandi seluruh akun**
+- Hanya **Superadmin** yang kini dapat:
+  1. **Melihat username dan sandi seluruh pengguna** — pada halaman
+     **Kelola Akun**, setiap baris akun memiliki baris "Sandi" bertanda ••••••••
+     dengan tombol **Lihat/Sembunyikan** per akun, serta tombol
+     **Tampilkan Semua Sandi** untuk memunculkan seluruhnya sekaligus
+     (peran lain ditolak 403 di tingkat API);
+  2. **Mengganti username** akun lain — tombol **Username** pada baris akun
+     (format email, dicek unik; pengguna wajib masuk memakai username baru);
+  3. **Mereset kata sandi** akun lain — tombol **Reset Sandi** (sistem dapat
+     membuat sandi acak yang aman, atau isi sandi pilihan, minimal 8 karakter).
+- Cara kerja teknis (ringkas): sandi tetap disimpan sebagai hash satu-arah
+  untuk verifikasi login; SEJALAN ITU disimpan salinan terenkripsi
+  AES-256-GCM yang kuncinya diturunkan dari secret server — sehingga sandi
+  dapat ditampilkan kepada Superadmin tetapi tidak dapat dibaca dari database
+  saja. Salinan terenkripsi tidak pernah dikirim mentah ke browser.
+- Akun lama yang sandinya masih sandi demo bawaan (kredens123) otomatis
+  mendapat salinan saat server menyala. Akun dengan sandi lain (atau salinan
+  yang tidak terbaca karena secret pernah diganti) menampilkan
+  "belum tersimpan — gunakan Reset Sandi": reset sekali, setelah itu sandinya
+  dapat dilihat kapan saja.
+- Setiap pembacaan/penggantian/penyetelan ulang sandi dicatat pada log server
+  (baris `[audit]`) — dapat ditelusuri lewat Vercel → Deployments → Runtime Logs.
+- Pembaruan struktur database (kolom baru pada tabel User) berjalan otomatis
+  saat deployment baru menyala, atau sekali lewat `/api/setup?force=1`.

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, RefreshCw, Stethoscope } from 'lucide-react'
 
 /**
  * Error boundary halaman (App Router).
@@ -10,6 +10,10 @@ import { AlertTriangle, RefreshCw } from 'lucide-react'
  * dirender pada production (di mana pesan asli disembunyikan Next.js dan hanya
  * tersedia "digest"). Digest ditampilkan agar pelaporan ke pengelola mudah
  * ditelusuri pada log server.
+ *
+ * Sejak v1.2.5: layar galat juga memandu pengelola ke /api/setup (pemeriksa
+ * database mandiri) — penyebab paling umum galat halaman adalah database
+ * produksi yang belum siap / terputus.
  */
 export default function ErrorHalaman({
   error,
@@ -42,21 +46,22 @@ export default function ErrorHalaman({
         <Button onClick={reset} className="mt-5 min-h-[40px]">
           <RefreshCw className="h-4 w-4" /> Coba Lagi
         </Button>
-        <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-          Petunjuk pengelola: bila galat terus muncul setelah pembaruan, buka{' '}
-          <a href="/api/setup" className="font-medium text-primary underline underline-offset-2">
-            /api/setup
-          </a>{' '}
-          — bila tertulis <span className="font-mono">ok: false</span>, buka{' '}
-          <a
-            href="/api/setup?force=1"
-            className="font-medium text-primary underline underline-offset-2"
-          >
-            /api/setup?force=1
-          </a>{' '}
-          sekali, tunggu hingga muncul <span className="font-mono">ok: true</span>, lalu login
-          kembali.
-        </p>
+        <div className="mt-5 rounded-lg border border-dashed p-3 text-left">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Stethoscope className="h-3.5 w-3.5" /> Petunjuk pengelola
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            Buka{' '}
+            <a href="/api/setup" className="font-medium text-primary underline">
+              /api/setup
+            </a>{' '}
+            untuk memeriksa database. Bila tertulis <code>ok: false</code>, buka{' '}
+            <a href="/api/setup?force=1" className="font-medium text-primary underline">
+              /api/setup?force=1
+            </a>{' '}
+            sekali sampai <code>ok: true</code>, lalu masuk kembali.
+          </p>
+        </div>
       </div>
     </div>
   )

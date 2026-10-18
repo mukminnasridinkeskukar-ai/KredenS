@@ -24,7 +24,14 @@
  */
 import { db } from '@/lib/db'
 import { DDL_POSTGRES } from '@/lib/bootstrap-ddl'
-import { seedDemo, seedKewenanganTemplate, seedSuperadmin, seedPenugasanDemo, migrasiTempatKerja } from '@/lib/seed-demo'
+import {
+  seedDemo,
+  seedKewenanganTemplate,
+  seedSuperadmin,
+  seedPenugasanDemo,
+  migrasiTempatKerja,
+  backfillSandiTersimpan,
+} from '@/lib/seed-demo'
 
 /**
  * Versi skema yang diharapkan aplikasi ini.
@@ -32,9 +39,10 @@ import { seedDemo, seedKewenanganTemplate, seedSuperadmin, seedPenugasanDemo, mi
  * deployment lama (mis. ada tabel/kolom baru):
  *   '2' = struktur v1.2 (TempatKerja, DokumenPengajuan, PenugasanAsesor)
  *   '3' = v1.2.2 — tabel penanda _kredens_meta ditambahkan
+ *   '4' = v1.3.0 — kolom User.sandiTersimpan (salinan sandi terenkripsi)
  */
 const KEY_VERSI = 'schema_version'
-export const VERSI_SKEMA = '3'
+export const VERSI_SKEMA = '4'
 
 /** Penyebab kegagalan bootstrap terakhir (untuk diagnosis jarak jauh via /api/setup). */
 let galatTerakhir: string | null = null
@@ -172,6 +180,13 @@ async function jalankanSeed(): Promise<void> {
   await coba('migrasiTempatKerja', async () => {
     const tk = await migrasiTempatKerja()
     if (tk.terhubung > 0) console.log(`[bootstrap] Tempat kerja: ${tk.dibuat} dibuat, ${tk.terhubung} terhubung.`)
+  })
+  // v1.3.0: akun lama tanpa salinan sandi terenkripsi — bila sandinya masih
+  // sandi demo bawaan (kredens123), salinannya diisi agar superadmin dapat
+  // melihatnya. Sandi non-demo tidak dapat (dan tidak boleh) dipulihkan.
+  await coba('backfillSandiTersimpan', async () => {
+    const bf = await backfillSandiTersimpan()
+    if (bf.diisi > 0) console.log(`[bootstrap] Salinan sandi demo diisi untuk ${bf.diisi} akun.`)
   })
 }
 

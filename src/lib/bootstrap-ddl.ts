@@ -244,6 +244,7 @@ export const DDL_POSTGRES: string[] = [
   `CREATE UNIQUE INDEX "DokumenPengajuan_pengajuanId_jenis_key" ON "DokumenPengajuan"("pengajuanId", "jenis")`,
   `CREATE INDEX "DokumenPengajuan_pengajuanId_idx" ON "DokumenPengajuan"("pengajuanId")`,
   `ALTER TABLE "User" ADD COLUMN "tempatKerjaId" TEXT`,
+  `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "sandiTersimpan" TEXT`, // v1.3.0
   `ALTER TABLE "AsesiProfile" ADD COLUMN "tempatKerjaId" TEXT`,
   `CREATE UNIQUE INDEX "User_email_key" ON "User"("email")`,
   `CREATE UNIQUE INDEX "AsesiProfile_userId_key" ON "AsesiProfile"("userId")`,

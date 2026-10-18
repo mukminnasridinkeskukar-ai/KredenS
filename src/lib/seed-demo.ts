@@ -5,7 +5,7 @@
  * Semua operasi idempoten: aman dijalankan berulang.
  */
 import { db } from '@/lib/db'
-import { hashPassword } from '@/lib/password'
+import { hashPassword, enkripsiSandi, dekripsiSandi, verifyPassword } from '@/lib/password'
 import { TEMPLATE_KEWENANGAN } from '@/lib/kewenangan-template-data'
 
 const PASS = 'kredens123'
@@ -27,8 +27,8 @@ export async function seedDemo(): Promise<{ akun: number; pengajuanBaru: string[
   for (const u of USERS) {
     await db.user.upsert({
       where: { email: u.email },
-      update: { passwordHash: hashPassword(PASS), nama: u.nama, role: u.role, nip: u.nip, jabatan: u.jabatan, instansi: u.instansi },
-      create: { ...u, passwordHash: hashPassword(PASS) },
+      update: { passwordHash: hashPassword(PASS), sandiTersimpan: enkripsiSandi(PASS), nama: u.nama, role: u.role, nip: u.nip, jabatan: u.jabatan, instansi: u.instansi },
+      create: { ...u, passwordHash: hashPassword(PASS), sandiTersimpan: enkripsiSandi(PASS) },
     })
   }
 
@@ -40,6 +40,7 @@ export async function seedDemo(): Promise<{ akun: number; pengajuanBaru: string[
     create: {
       email: 'calon.asesor@kredens.go.id',
       passwordHash: hashPassword(PASS),
+      sandiTersimpan: enkripsiSandi(PASS),
       nama: 'drg. Rina Melati',
       role: 'ASESOR',
       nip: '199306122019022003',
@@ -375,8 +376,35 @@ export async function seedSuperadmin(): Promise<{ dibuat: boolean }> {
     return { dibuat: false }
   }
 
-  await db.user.create({ data: { ...sa, passwordHash: hashPassword(PASS) } })
+  await db.user.create({ data: { ...sa, passwordHash: hashPassword(PASS), sandiTersimpan: enkripsiSandi(PASS) } })
   return { dibuat: true }
+}
+
+/**
+ * v1.3.0 — isi/perbaiki salinan sandi terenkripsi akun LAMA:
+ * - Belum ber-salinan, atau salinannya tak terbaca (mis. NEXTAUTH_SECRET
+ *   pernah diganti), DAN sandinya masih sandi demo bawaan (kredens123)
+ *   → salinan diisi ulang dengan kunci sekarang.
+ * - Sandi non-demo memang tidak dapat dipulihkan dari hash satu-arah;
+ *   superadmin tinggal memakai fitur Reset Sandi untuk akun tersebut.
+ */
+export async function backfillSandiTersimpan(): Promise<{ diisi: number }> {
+  const daftar = await db.user.findMany({
+    select: { id: true, passwordHash: true, sandiTersimpan: true },
+  })
+  let diisi = 0
+  for (const u of daftar) {
+    // Salinan sudah ada dan terbaca dengan kunci sekarang — lewati.
+    if (dekripsiSandi(u.sandiTersimpan)) continue
+    if (verifyPassword(PASS, u.passwordHash)) {
+      await db.user.update({
+        where: { id: u.id },
+        data: { sandiTersimpan: enkripsiSandi(PASS) },
+      })
+      diisi++
+    }
+  }
+  return { diisi }
 }
 
 /**

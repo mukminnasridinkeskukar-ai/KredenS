@@ -1,4 +1,63 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'crypto'
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from 'crypto'
+
+/**
+ * Kata sandi disimpan dalam dua bentuk:
+ *  1. `passwordHash`  — scrypt SATU-ARAH (untuk verifikasi login). Tidak dapat
+ *     dibalik; inilah lapisan keamanan utama.
+ *  2. `sandiTersimpan` — salinan TERENKRIPSI dua-arah AES-256-GCM (sejak
+ *     v1.3.0), hanya untuk fitur superadmin "lihat sandi". Kunci enkripsi
+ *     diturunkan dari NEXTAUTH_SECRET server, sehingga salinan ini tidak
+ *     dapat dibaca siapa pun tanpa akses server + secret.
+ *
+ * Format salinan: aesgcm1:<iv hex>:<tag hex>:<cipher hex>
+ * Ganti NEXTAUTH_SECRET membuat salinan lama tak terbaca (fitur menampilkan
+ * "tidak tersimpan") — akun tetap bisa login, dan superadmin tinggal reset.
+ */
+
+const AWALAN_SALINAN = 'aesgcm1'
+
+function kunciSandi(): Buffer {
+  const sumber =
+    process.env.KREDENS_KUNCI_SANDI ??
+    process.env.NEXTAUTH_SECRET ??
+    'kredens-kunci-cadangan-ganti-di-produksi'
+  return createHash('sha256').update(`kredens-sandi:${sumber}`).digest()
+}
+
+/** Enkripsi sandi menjadi salinan yang dapat dibaca ulang superadmin. */
+export function enkripsiSandi(sandi: string): string {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', kunciSandi(), iv)
+  const terenkripsi = Buffer.concat([cipher.update(sandi, 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return `${AWALAN_SALINAN}:${iv.toString('hex')}:${tag.toString('hex')}:${terenkripsi.toString('hex')}`
+}
+
+/** Baca salinan terenkripsi menjadi sandi asli; null bila tidak tersedia/tak
+ *  valid (mis. dibuat dengan NEXTAUTH_SECRET yang berbeda). */
+export function dekripsiSandi(terenkripsi: string | null | undefined): string | null {
+  if (!terenkripsi) return null
+  try {
+    const [awalan, ivHex, tagHex, cipherHex] = terenkripsi.split(':')
+    if (awalan !== AWALAN_SALINAN || !ivHex || !tagHex || !cipherHex) return null
+    const decipher = createDecipheriv('aes-256-gcm', kunciSandi(), Buffer.from(ivHex, 'hex'))
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'))
+    const asli = Buffer.concat([
+      decipher.update(Buffer.from(cipherHex, 'hex')),
+      decipher.final(),
+    ])
+    return asli.toString('utf8')
+  } catch {
+    return null
+  }
+}
 
 /**
  * Hash password menggunakan scrypt (Node built-in, aman & tanpa dependency

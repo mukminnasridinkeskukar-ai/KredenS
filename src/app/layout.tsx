@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -19,24 +19,6 @@ export const metadata: Metadata = {
     "Tata Kelola Kredensial Tenaga Medis dan Tenaga Kesehatan Kabupaten Kutai Kartanegara. Satu pintu pengajuan, penilaian, rekomendasi, dan surat penugasan klinis.",
   keywords: ["KREDENS", "kredensial", "tenaga kesehatan", "Kutai Kartanegara", "Dinas Kesehatan", "RKK", "SPK"],
   authors: [{ name: "Dinas Kesehatan Kabupaten Kutai Kartanegara" }],
-  applicationName: "KREDENS",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "KREDENS",
-  },
-  formatDetection: {
-    telephone: false,
-  },
-};
-
-// Viewport lintas perangkat: viewport-fit=cover untuk layar berponi (notch),
-// tanpa maximumScale agar pinch-zoom tetap tersedia untuk aksesibilitas.
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#047857",
 };
 
 export default function RootLayout({
@@ -45,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >

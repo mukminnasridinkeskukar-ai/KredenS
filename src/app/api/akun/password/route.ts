@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireSession } from '@/lib/api-guard'
-import { verifyPassword, hashPassword } from '@/lib/password'
+import { verifyPassword, hashPassword, enkripsiSandi } from '@/lib/password'
 
 // PUT /api/akun/password — ganti kata sandi
 export async function PUT(req: NextRequest) {
@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest) {
 
   await db.user.update({
     where: { id: user.id },
-    data: { passwordHash: hashPassword(sandiBaru) },
+    data: { passwordHash: hashPassword(sandiBaru), sandiTersimpan: enkripsiSandi(sandiBaru) },
   })
   return NextResponse.json({ ok: true })
 }

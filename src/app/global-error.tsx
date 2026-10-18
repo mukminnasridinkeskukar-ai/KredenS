@@ -74,6 +74,28 @@ export default function ErrorGlobal({
               Kode galat: {error.digest}
             </p>
           )}
+          <p
+            style={{
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 8,
+              border: '1px dashed #cbd5e1',
+              fontSize: 12,
+              lineHeight: 1.6,
+              color: '#475569',
+              textAlign: 'left',
+            }}
+          >
+            <strong>Petunjuk pengelola:</strong> buka{' '}
+            <a href="/api/setup" style={{ color: '#047857', fontWeight: 600 }}>
+              /api/setup
+            </a>{' '}
+            untuk memeriksa database. Bila tertulis <code>ok: false</code>, buka{' '}
+            <a href="/api/setup?force=1" style={{ color: '#047857', fontWeight: 600 }}>
+              /api/setup?force=1
+            </a>{' '}
+            sekali sampai <code>ok: true</code>, lalu masuk kembali.
+          </p>
           <button
             onClick={reset}
             style={{

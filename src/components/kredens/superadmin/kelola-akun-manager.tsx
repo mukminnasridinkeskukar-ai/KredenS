@@ -4,8 +4,11 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
+  AtSign,
   BadgeCheck,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   Search,
@@ -62,6 +65,7 @@ export type BarisAkun = {
   createdAt: Date | string
   tempatKerjaId?: string | null
   tempatKerja?: { nama: string } | null
+  sandiAda?: boolean
   _count: { pengajuan: number }
 }
 
@@ -98,18 +102,25 @@ export function KelolaAkunManager({
 
   const [dataTarget, setDataTarget] = useState<BarisAkun | null>(null)
   const [form, setForm] = useState({ nama: '', nip: '', jabatan: '', instansi: '', telepon: '', tempatKerjaId: '' })
-  const [opsiTK, setOpsiTK] = useState<{ id: string; nama: string; aktif: boolean }[]>([])
+  const [opsiTK, setOpsiTK] = useState<{ id: string; nama: string }[]>([])
 
   useEffect(() => {
     fetch('/api/tempat-kerja?semua=1')
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setOpsiTK((d.items ?? []).map((t: { id: string; nama: string; aktif: boolean }) => ({ id: t.id, nama: t.nama, aktif: t.aktif }))))
+      .then((d) => setOpsiTK((d.items ?? []).map((t: { id: string; nama: string }) => ({ id: t.id, nama: t.nama }))))
       .catch(() => {})
   }, [])
 
   const [resetTarget, setResetTarget] = useState<BarisAkun | null>(null)
   const [sandiKustom, setSandiKustom] = useState('')
   const [hasilSandi, setHasilSandi] = useState<HasilSandi | null>(null)
+
+  // v1.3.0 — lihat sandi (superadmin) + ganti username
+  const [sandiTampak, setSandiTampak] = useState<Record<string, string | null>>({})
+  const [memuatSandiId, setMemuatSandiId] = useState<string | null>(null)
+  const [semuaSandi, setSemuaSandi] = useState(false)
+  const [usernameTarget, setUsernameTarget] = useState<BarisAkun | null>(null)
+  const [usernameBaru, setUsernameBaru] = useState('')
 
   const terfilter = useMemo(() => {
     const q = kueri.trim().toLowerCase()
@@ -202,6 +213,69 @@ export function KelolaAkunManager({
     if (hasil) toast.success(hasil.pesan ?? 'Akun dihapus.')
   }
 
+  /** v1.3.0 — tampilkan/sembunyikan sandi satu akun (didekripsi server). */
+  async function toggleSandi(u: BarisAkun) {
+    if (u.id in sandiTampak) {
+      const salin = { ...sandiTampak }
+      delete salin[u.id]
+      setSandiTampak(salin)
+      return
+    }
+    setMemuatSandiId(u.id)
+    try {
+      const res = await fetch('/api/superadmin/akun', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: u.id, aksi: 'lihat-sandi' }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        toast.error(data?.error ?? 'Gagal membaca sandi.')
+        return
+      }
+      setSandiTampak((s) => ({ ...s, [u.id]: data.sandi as string | null }))
+      if (!data.sandi) toast.info(data.pesan ?? 'Sandi belum tersimpan — gunakan Reset Sandi.')
+    } finally {
+      setMemuatSandiId(null)
+    }
+  }
+
+  /** v1.3.0 — tampilkan/sembunyikan SELURUH sandi sekaligus. */
+  async function tampilkanSemuaSandi() {
+    if (semuaSandi) {
+      setSandiTampak({})
+      setSemuaSandi(false)
+      return
+    }
+    const res = await fetch('/api/superadmin/akun?sandi=1')
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      toast.error(data?.error ?? 'Gagal memuat sandi.')
+      return
+    }
+    const peta: Record<string, string | null> = {}
+    for (const u of (data.daftar ?? []) as Array<{ id: string; sandi: string | null }>) {
+      peta[u.id] = u.sandi
+    }
+    setSandiTampak(peta)
+    setSemuaSandi(true)
+    toast.success('Seluruh sandi ditampilkan — pastikan layar tidak dilihat orang lain.')
+  }
+
+  /** v1.3.0 — ganti username (email masuk) milik akun lain. */
+  async function simpanUsername() {
+    if (!usernameTarget) return
+    const hasil = await kirim('PATCH', '/api/superadmin/akun', {
+      id: usernameTarget.id,
+      aksi: 'username',
+      email: usernameBaru.trim(),
+    })
+    if (hasil) {
+      toast.success(hasil.pesan ?? 'Username diubah.')
+      setUsernameTarget(null)
+    }
+  }
+
   const targetNonaktif = daftar.find((u) => u.id === nonaktifId)
   const targetHapus = daftar.find((u) => u.id === hapusId)
 
@@ -240,6 +314,38 @@ export function KelolaAkunManager({
             )}
           </div>
           <p className="mt-0.5 truncate text-sm text-muted-foreground">{u.email}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">Sandi:</span>
+            {u.id in sandiTampak ? (
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-bold text-foreground">
+                {sandiTampak[u.id] ?? 'belum tersimpan — reset dulu'}
+              </code>
+            ) : u.sandiAda === false ? (
+              <span className="text-xs italic text-muted-foreground">
+                belum tersimpan (akun lama) — gunakan Reset Sandi
+              </span>
+            ) : (
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs tracking-[0.3em] text-muted-foreground">
+                ••••••••
+              </code>
+            )}
+            <button
+              type="button"
+              onClick={() => toggleSandi(u)}
+              disabled={memuatSandiId === u.id}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              title={u.id in sandiTampak ? 'Sembunyikan sandi' : 'Lihat sandi akun ini'}
+            >
+              {memuatSandiId === u.id ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : u.id in sandiTampak ? (
+                <EyeOff className="h-3.5 w-3.5" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" />
+              )}
+              {u.id in sandiTampak ? 'Sembunyikan' : 'Lihat'}
+            </button>
+          </div>
           <p className="text-xs text-muted-foreground">
             {[u.jabatan, u.instansi].filter(Boolean).join(' · ') || 'Instansi tidak diisi'} ·
             Terdaftar {formatTanggal(u.createdAt)}
@@ -295,6 +401,18 @@ export function KelolaAkunManager({
                 size="sm"
                 variant="outline"
                 onClick={() => {
+                  setUsernameTarget(u)
+                  setUsernameBaru('')
+                }}
+                disabled={sementara}
+                className="min-h-[36px]"
+              >
+                <AtSign className="h-4 w-4" /> Username
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
                   setResetTarget(u)
                   setSandiKustom('')
                 }}
@@ -343,16 +461,33 @@ export function KelolaAkunManager({
         ))}
       </div>
 
-      {/* Pencarian */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={kueri}
-          onChange={(e) => setKueri(e.target.value)}
-          placeholder="Cari nama, email, peran, jabatan, instansi, atau NIP…"
-          className="pl-9"
-          aria-label="Cari akun"
-        />
+      {/* Pencarian + tampilkan semua sandi (v1.3.0) */}
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={kueri}
+            onChange={(e) => setKueri(e.target.value)}
+            placeholder="Cari nama, email, peran, jabatan, instansi, atau NIP…"
+            className="pl-9"
+            aria-label="Cari akun"
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button
+            size="sm"
+            variant={semuaSandi ? 'default' : 'outline'}
+            onClick={tampilkanSemuaSandi}
+            className="min-h-[36px]"
+          >
+            {semuaSandi ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {semuaSandi ? 'Sembunyikan Semua Sandi' : 'Tampilkan Semua Sandi'}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Hanya Superadmin yang dapat melihat username &amp; sandi seluruh akun, serta
+            mengganti/meresetnya. Setiap pembacaan dicatat pada log server.
+          </p>
+        </div>
       </div>
 
       {/* Menunggu verifikasi */}
@@ -387,8 +522,9 @@ export function KelolaAkunManager({
         <CardHeader>
           <CardTitle>Seluruh Akun</CardTitle>
           <CardDescription>
-            Kontrol penuh: aktifkan/nonaktifkan, ubah peran, perbarui data, reset kata sandi, atau
-            hapus akun. Aksi pada akun sendiri dibatasi demi keamanan.
+            Kontrol penuh: aktifkan/nonaktifkan, ubah peran, perbarui data, lihat sandi, ganti
+            username, reset kata sandi, atau hapus akun. Aksi pada akun sendiri dibatasi demi
+            keamanan.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
@@ -581,6 +717,47 @@ export function KelolaAkunManager({
             </Button>
             <Button onClick={simpanData} disabled={sementara || !form.nama.trim()}>
               {sementara ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog ganti username (v1.3.0) */}
+      <Dialog open={usernameTarget !== null} onOpenChange={(o) => !o && setUsernameTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ganti Username Akun</DialogTitle>
+            <DialogDescription>
+              {usernameTarget
+                ? `Username adalah nama yang dipakai ${usernameTarget.nama} untuk masuk. Saat ini: ${usernameTarget.email}. Setelah diganti, username lama tidak dapat dipakai lagi.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="username-baru">Username baru</Label>
+            <Input
+              id="username-baru"
+              type="text"
+              value={usernameBaru}
+              onChange={(e) => setUsernameBaru(e.target.value)}
+              placeholder="contoh: nama@kredens.go.id"
+              autoComplete="off"
+            />
+            <p className="text-xs text-muted-foreground">
+              Gunakan format email, 5–120 karakter, dan belum dipakai akun lain. Kata sandi tidak
+              berubah — untuk menggantinya gunakan Reset Sandi.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUsernameTarget(null)}>
+              Batal
+            </Button>
+            <Button
+              onClick={simpanUsername}
+              disabled={sementara || usernameBaru.trim().length < 5}
+            >
+              {sementara ? <Loader2 className="h-4 w-4 animate-spin" /> : <AtSign className="h-4 w-4" />}
+              Simpan Username
             </Button>
           </DialogFooter>
         </DialogContent>

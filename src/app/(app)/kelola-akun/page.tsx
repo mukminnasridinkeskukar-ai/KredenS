@@ -24,9 +24,17 @@ export default async function KelolaAkunPage() {
       isActive: true,
       createdAt: true,
       tempatKerja: { select: { nama: true } },
+      sandiTersimpan: true,
       _count: { select: { pengajuan: true } },
     },
   })
+
+  // Salinan sandi terenkripsi TIDAK PERNAH dikirim ke klien — hanya penanda
+  // ketersediaannya (v1.3.0). Dekripsi terjadi hanya via API superadmin.
+  const daftarAman = daftar.map(({ sandiTersimpan, ...u }) => ({
+    ...u,
+    sandiAda: Boolean(sandiTersimpan),
+  }))
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -34,10 +42,11 @@ export default async function KelolaAkunPage() {
         <h1 className="text-2xl font-bold">Kelola Akun</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Akses penuh atas seluruh akun platform: verifikasi pendaftaran mandiri, aktifkan atau
-          nonaktifkan, ubah peran dan data, reset kata sandi, hingga hapus akun.
+          nonaktifkan, ubah peran dan data, lihat sandi, ganti username, reset kata sandi, hingga
+          hapus akun. Hanya Superadmin yang memiliki akses ini.
         </p>
       </div>
-      <KelolaAkunManager daftar={daftar} selfId={session.id} />
+      <KelolaAkunManager daftar={daftarAman} selfId={session.id} />
       <TempatKerjaManager />
     </div>
   )
