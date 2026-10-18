@@ -381,3 +381,23 @@ bukan hash scrypt milik aplikasi. Kini (v1.3.1) sudah diperbaiki:
   peran lain ditolak (403/404). Tidak ada perubahan struktur database — dokumen memakai
   tabel DokumenPengajuan yang sudah ada (jenis baru `FORM_KEWENANGAN`), sehingga pembaruan
   cukup mengunggah isi ZIP seperti biasa.
+
+**16. Pembaruan versi 1.3.3 — Akun Pimpinan Fasyankes: Template Contoh Surat Penugasan Klinis (SPK)**
+- Pada panel **Unggah Dokumen SPK** (rincian pengajuan di akun pimpinan fasyankes), di
+  **sebelah kiri** tombol unggah kini tersedia tombol **Template Contoh (PDF)**.
+- Template berupa contoh surat resmi **"SURAT PENUGASAN KLINIS"** yang mengikuti sheet
+  SURAT PENUGASAN KLINIS pada Template Akun Asesi, dengan kalimat-kalimat yang kurang
+  lengkap telah dirangkai utuh: blok *Yang bertanda tangan di bawah ini* (Nama/NIP/Jabatan
+  Kepala UPTD — Pemberi Tugas), blok *Dengan ini memberikan Penugasan Klinis kepada*
+  (Nama/NIP/Jenis Tenaga Kesehatan — Penerima Tugas), kalimat pelayanan di UPTD sesuai
+  surat ketetapan kewenangan klinis (nomor & tanggal), kalimat masa berlaku penugasan
+  sampai perubahan keputusan Kepala Dinas Kesehatan Kab. Kutai Kartanegara, serta blok
+  tanda tangan **Tenggarong, … — Kepala UPTD (tanda tangan dan cap dinas, nama, NIP/NIK)**.
+- **Data pengajuan terisi otomatis** dari yang sudah ada di sistem: nomor & tanggal SPK,
+  nama UPTD, nomor ketetapan kewenangan klinis + tanggalnya, masa berlaku, identitas
+  asesi (nama/NIP/profesi), serta nama & NIP pimpinan. Bagian yang belum ada ditampilkan
+  sebagai garis titik untuk dilengkapi manual sebelum ditandatangani.
+- Berkas bernama `Template-Contoh-SPK-<kode>.pdf`, terbuka di tab baru (siap dicetak).
+- Wewenang sama dengan unggah SPK: hanya pimpinan fasyankes pemilik asesi (403 bila
+  bukan wewenangnya). Tidak ada perubahan struktur database — pembaruan cukup mengunggah
+  isi ZIP seperti biasa.

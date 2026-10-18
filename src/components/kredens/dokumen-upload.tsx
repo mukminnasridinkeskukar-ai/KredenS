@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Download, FileText, Loader2, RefreshCw, Upload } from 'lucide-react'
+import { Download, FileDown, FileText, Loader2, RefreshCw, Upload } from 'lucide-react'
 import { formatTanggal } from '@/lib/format'
 
 export type DokumenInfo = {
@@ -30,6 +30,10 @@ function ukuranTeks(b: number): string {
  * Panel unggah dokumen pindaian (SPK oleh pimpinan fasyankes / RKK oleh
  * ketua tim kredensial). Satu dokumen aktif per jenis — unggah ulang
  * menimpa dokumen sebelumnya. Dokumen dapat diunduh asesi dari akunnya.
+ *
+ * Bila `templateHref` diisi (SPK), tombol "Template Contoh" tampil di
+ * SEBELAH KIRI tombol unggah — membuka contoh format surat (PDF) yang
+ * datanya sudah terisi dari pengajuan.
  */
 export function DokumenUpload({
   pengajuanId,
@@ -38,6 +42,7 @@ export function DokumenUpload({
   judul,
   deskripsi,
   dokumen,
+  templateHref,
 }: {
   pengajuanId: string
   jenis: 'SPK' | 'RKK'
@@ -45,6 +50,7 @@ export function DokumenUpload({
   judul: string
   deskripsi: string
   dokumen: DokumenInfo | null
+  templateHref?: string
 }) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -129,16 +135,25 @@ export function DokumenUpload({
               if (f) kirim(f)
             }}
           />
-          <Button onClick={() => inputRef.current?.click()} disabled={unggah} className="min-h-[40px]">
-            {unggah ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : dokumen ? (
-              <RefreshCw className="h-4 w-4" />
-            ) : (
-              <Upload className="h-4 w-4" />
+          <div className="flex flex-wrap items-center gap-2">
+            {templateHref && (
+              <Button asChild variant="outline" className="min-h-[40px]">
+                <a href={templateHref} target="_blank" rel="noopener noreferrer">
+                  <FileDown className="h-4 w-4" /> Template Contoh (PDF)
+                </a>
+              </Button>
             )}
-            {dokumen ? 'Ganti Dokumen' : `Unggah Dokumen ${jenis}`}
-          </Button>
+            <Button onClick={() => inputRef.current?.click()} disabled={unggah} className="min-h-[40px]">
+              {unggah ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : dokumen ? (
+                <RefreshCw className="h-4 w-4" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              {dokumen ? 'Ganti Dokumen' : `Unggah Dokumen ${jenis}`}
+            </Button>
+          </div>
           <p className="mt-2 text-xs text-muted-foreground">
             Format PDF, JPG, PNG, atau WebP · maksimal 5 MB.
             {dokumen && ' Unggah ulang akan menimpa dokumen sebelumnya.'}
