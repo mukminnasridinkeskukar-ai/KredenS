@@ -3,10 +3,12 @@ import { db } from '@/lib/db'
 import { requireApiRole } from '@/lib/role-guard'
 import { ambilWewenangPimpinan, pimpinanBolehAkses } from '@/lib/wewenang'
 import { buatPdfTemplateSpk } from '@/lib/template-spk'
+import { buatDocxTemplateSpk } from '@/lib/template-spk-docx'
 
 /**
- * GET /api/pimpinan/spk/template?pengajuanId=... — unduh Contoh Template
- * Surat Penugasan Klinis (PDF) untuk pengajuan tertentu (v1.3.3).
+ * GET /api/pimpinan/spk/template?pengajuanId=...&format=pdf|docx — unduh
+ * Contoh Template Surat Penugasan Klinis untuk pengajuan tertentu
+ * (PDF v1.3.3; Word/DOCX v1.3.4 dengan notifikasi KOP FASYANKES di atas).
  *
  * Surat mengikuti format sheet "SURAT PENUGASAN KLINIS" dengan kalimat
  * lengkap; data yang sudah ada (nomor SPK, ketetapan kewenangan klinis,
@@ -62,6 +64,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Pengajuan tidak ditemukan' }, { status: 404 })
   }
 
+  const format =
+    req.nextUrl.searchParams.get('format')?.trim().toLowerCase() === 'docx'
+      ? 'docx'
+      : 'pdf'
+
   const pimpinan = await ambilWewenangPimpinan(guard.user.id)
   const cek = pimpinanBolehAkses(
     pimpinan,
@@ -77,6 +84,46 @@ export async function GET(req: NextRequest) {
     where: { id: guard.user.id },
     select: { nip: true },
   })
+
+  const namaFile =
+    format === 'docx'
+      ? `Template-Contoh-SPK-${p.kode}.docx`
+      : `Template-Contoh-SPK-${p.kode}.pdf`
+  const ascii = namaFile.replace(/[^\x20-\x7E]/g, '_')
+  console.log(
+    `[audit] ${new Date().toISOString()} — pimpinan ${guard.user.email} mengunduh contoh template SPK ${p.kode} (format: ${format})`,
+  )
+
+  if (format === 'docx') {
+    const docxBytes = await buatDocxTemplateSpk({
+      kode: p.kode,
+      nomorSpk: p.spk?.nomorSpk ?? null,
+      tanggalSpk: p.spk?.tanggalSpk ?? null,
+      uptd: p.spk?.uptd ?? p.fasyankes,
+      nomorKetetapan:
+        p.spk?.nomorSkKewenangan ?? p.rekomendasiKadis?.ketetapanNomor ?? null,
+      tanggalKetetapan:
+        p.rekomendasiKadis?.ketetapanTanggal ?? p.rekomendasiKadis?.tanggalSurat ?? null,
+      berlakuSampai:
+        p.spk?.berlakuSampai ?? p.rekomendasiKadis?.ketetapanBerlakuSampai ?? null,
+      kepalaUptd: p.spk?.kepalaUptd ?? pimpinan?.nama ?? null,
+      nipKepala: aku?.nip ?? null,
+      penerima: {
+        nama: p.user.nama,
+        nip: p.user.nip,
+        profesi: p.user.jabatan,
+      },
+    })
+    return new NextResponse(Buffer.from(docxBytes), {
+      headers: {
+        'Content-Type':
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Disposition': `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(namaFile)}`,
+        'Content-Length': String(docxBytes.byteLength),
+        'Cache-Control': 'private, no-store',
+      },
+    })
+  }
 
   const pdfBytes = await buatPdfTemplateSpk({
     kode: p.kode,
@@ -98,11 +145,6 @@ export async function GET(req: NextRequest) {
     },
   })
 
-  const namaFile = `Template-Contoh-SPK-${p.kode}.pdf`
-  const ascii = namaFile.replace(/[^\x20-\x7E]/g, '_')
-  console.log(
-    `[audit] ${new Date().toISOString()} — pimpinan ${guard.user.email} mengunduh contoh template SPK ${p.kode}`,
-  )
   return new NextResponse(Buffer.from(pdfBytes), {
     headers: {
       'Content-Type': 'application/pdf',

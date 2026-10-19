@@ -401,3 +401,26 @@ bukan hash scrypt milik aplikasi. Kini (v1.3.1) sudah diperbaiki:
 - Wewenang sama dengan unggah SPK: hanya pimpinan fasyankes pemilik asesi (403 bila
   bukan wewenangnya). Tidak ada perubahan struktur database — pembaruan cukup mengunggah
   isi ZIP seperti biasa.
+
+**17. Pembaruan versi 1.3.4 — Akun Pimpinan Fasyankes: Template Contoh SPK versi Word (DOCX) dengan KOP FASYANKES**
+- Pada panel **Unggah Dokumen SPK**, di sebelah kiri tombol unggah kini tersedia DUA
+  tombol: **Template Contoh (PDF)** (v1.3.3, siap cetak) dan **Template Contoh (Word)**
+  (baru, v1.3.4) — keduanya dalam satu baris, tetap di kiri tombol unggah.
+- Versi Word berformat `.docx` sehingga **dapat diedit langsung** di Microsoft Word /
+  WPS / LibreOffice sebelum dicetak — cocok bila fasyankes ingin menyesuaikan teks surat.
+- **Bagian atas dokumen diberi notifikasi KOP FASYANKES**: kotak putus-putus berisi teks
+  "KOP FASYANKES" + instruksi mencantumkan *Ganti kotak ini dengan kop surat fasyankes
+  Anda (logo, nama instansi, alamat, telepon, email) sebelum surat digunakan* — karena
+  setiap fasyankes memiliki kop surat sendiri.
+- Isi surat identik dengan versi PDF: judul + nomor SPK, blok Pemberi Tugas (Kepala UPTD),
+  blok Penerima Tugas (tenaga kesehatan), kalimat pelayanan sesuai surat ketetapan
+  kewenangan klinis, masa berlaku sampai keputusan Kepala Dinas Kesehatan Kab. Kutai
+  Kartanegara, dan blok tanda tangan + cap di kanan bawah. Data pengajuan terisi
+  otomatis; bagian kosong menjadi garis titik.
+- Berkas bernama `Template-Contoh-SPK-<kode>.docx`. Dependensi baru: paket `docx`
+  (murni JavaScript, aman di serverless Vercel) — sudah tercantum pada package.json
+  dan bun.lock dalam ZIP ini.
+- Wewenang tetap ketat: hanya pimpinan fasyankes pemilik asesi (403 bila bukan
+  wewenangnya). Tidak ada perubahan struktur database — cukup unggah isi ZIP seperti
+  biasa; contoh hasil: `Contoh-Template-SPK-Word.docx` (terlampir bersama panduan).
+

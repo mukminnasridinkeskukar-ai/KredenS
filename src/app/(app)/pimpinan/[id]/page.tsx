@@ -82,9 +82,10 @@ export default async function PimpinanDetailPage({
           jenis="SPK"
           apiPath="/api/pimpinan/spk/upload"
           judul="Unggah Dokumen SPK (Pindaian Bertanda Tangan)"
-          deskripsi="Gunakan Template Contoh (PDF) sebagai format dasar surat — data pengajuan sudah terisi otomatis. Lengkapi bagian bertitik, tandatangani & cap, pindai (PDF/JPG/PNG, maks 5 MB), lalu unggah di sini. Asesi dapat langsung mengunduh dokumen ini dari akunnya pada menu SPK dan RKK."
+          deskripsi="Gunakan Template Contoh (PDF, siap cetak) atau Template Contoh (Word, dapat diedit — beri kop fasyankes Anda di bagian atas) sebagai format dasar surat — data pengajuan sudah terisi otomatis. Lengkapi bagian bertitik, tandatangani & cap, pindai (PDF/JPG/PNG, maks 5 MB), lalu unggah di sini. Asesi dapat langsung mengunduh dokumen ini dari akunnya pada menu SPK dan RKK."
           dokumen={dokumenSpk}
           templateHref={`/api/pimpinan/spk/template?pengajuanId=${p.id}`}
+          templateDocxHref={`/api/pimpinan/spk/template?pengajuanId=${p.id}&format=docx`}
         />
       )}
 

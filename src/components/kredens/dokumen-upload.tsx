@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Download, FileDown, FileText, Loader2, RefreshCw, Upload } from 'lucide-react'
+import { Download, Edit3, FileDown, FileText, Loader2, RefreshCw, Upload } from 'lucide-react'
 import { formatTanggal } from '@/lib/format'
 
 export type DokumenInfo = {
@@ -31,9 +31,12 @@ function ukuranTeks(b: number): string {
  * ketua tim kredensial). Satu dokumen aktif per jenis — unggah ulang
  * menimpa dokumen sebelumnya. Dokumen dapat diunduh asesi dari akunnya.
  *
- * Bila `templateHref` diisi (SPK), tombol "Template Contoh" tampil di
- * SEBELAH KIRI tombol unggah — membuka contoh format surat (PDF) yang
- * datanya sudah terisi dari pengajuan.
+ * Bila `templateHref` diisi (SPK), tombol "Template Contoh (PDF)" dan —
+ * bila `templateDocxHref` juga diisi (v1.3.4) — tombol "Template Contoh
+ * (Word)" tampil di SEBELAH KIRI tombol unggah — membuka contoh format
+ * surat (PDF siap cetak / DOCX yang dapat diedit, lengkap dengan
+ * notifikasi KOP FASYANKES di bagian atas) yang datanya sudah terisi
+ * dari pengajuan.
  */
 export function DokumenUpload({
   pengajuanId,
@@ -43,6 +46,7 @@ export function DokumenUpload({
   deskripsi,
   dokumen,
   templateHref,
+  templateDocxHref,
 }: {
   pengajuanId: string
   jenis: 'SPK' | 'RKK'
@@ -51,6 +55,7 @@ export function DokumenUpload({
   deskripsi: string
   dokumen: DokumenInfo | null
   templateHref?: string
+  templateDocxHref?: string
 }) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -140,6 +145,13 @@ export function DokumenUpload({
               <Button asChild variant="outline" className="min-h-[40px]">
                 <a href={templateHref} target="_blank" rel="noopener noreferrer">
                   <FileDown className="h-4 w-4" /> Template Contoh (PDF)
+                </a>
+              </Button>
+            )}
+            {templateDocxHref && (
+              <Button asChild variant="outline" className="min-h-[40px]">
+                <a href={templateDocxHref} target="_blank" rel="noopener noreferrer">
+                  <Edit3 className="h-4 w-4" /> Template Contoh (Word)
                 </a>
               </Button>
             )}

@@ -49,12 +49,12 @@ const GARIS = rgb(0.75, 0.77, 0.8)
 const A4: [number, number] = [595.28, 841.89]
 const MARGIN = 58
 
-const TITIK_NAMA = '..............................'
-const TITIK_TANGGAL = '..................'
-const TITIK_NOMOR = '.....................'
+export const TITIK_NAMA = '..............................'
+export const TITIK_TANGGAL = '..................'
+export const TITIK_NOMOR = '.....................'
 
 /** '2025-07-15' -> '15 Juli 2025'; nilai lain ditampilkan apa adanya. */
-function fmtTanggal(nilai: string | null | undefined): string | null {
+export function fmtTanggal(nilai: string | null | undefined): string | null {
   const s = nilai?.trim()
   if (!s) return null
   const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
