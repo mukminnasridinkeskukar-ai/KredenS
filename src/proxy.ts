@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SITUS_UTAMA } from '@/lib/constants'
 
 /**
  * Proxy (dulu: middleware) — konvensi Next.js 16: file ini bernama proxy.ts.
  *
  * v1.3.6 — Pengamanan sesi: pengunjung TANPA cookie sesi (belum login, sesi
  * hangus, tab baru tanpa sesi) yang membuka halaman aplikasi mana pun
- * dialihkan ke SITUS UTAMA (mukminnasri.com), bukan ke halaman masuk.
- * Halaman /login tetap dapat diakses langsung bagi yang mengetahui
- * tautannya (mis. tautan dari situs utama).
+ * dialihkan keluar dari halaman aplikasi.
+ *
+ * v1.3.7 — KOREKSI: titik pendar tanpa sesi kembali ke /login, bukan situs
+ * utama — pengalihan langsung ke situs utama membuat platform mustahil
+ * dimasuki karena halaman masuk tidak pernah terlihat. Disiplin sesi tetap
+ * terjaga: sesi tidak dibawa antar-peramban/tab (wajib masuk ulang), dan
+ * pengembalian ke SITUS UTAMA (mukminnasri.com) tetap berlaku pada tombol
+ * Keluar, diam 15 menit (idle), dan pasca-ubah sandi (src/lib/keluar.ts).
  *
  * Desain: proxy hanya pemeriksaan kasar keberadaan cookie (tanpa ketergantungan
  * env/secret sehingga identik di dev & produksi); VERIFIKASI ASLI dilakukan di
@@ -22,7 +26,7 @@ export default async function proxy(req: NextRequest) {
     !!req.cookies.get('next-auth.session-token') ||
     !!req.cookies.get('__Secure-next-auth.session-token')
   if (!adaSesi) {
-    return NextResponse.redirect(new URL(SITUS_UTAMA), 307)
+    return NextResponse.redirect(new URL('/login', req.url), 307)
   }
   return NextResponse.next()
 }

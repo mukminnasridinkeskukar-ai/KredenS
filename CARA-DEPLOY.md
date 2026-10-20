@@ -469,3 +469,20 @@ bukan hash scrypt milik aplikasi. Kini (v1.3.1) sudah diperbaiki:
   pengguna aktif; wajib masuk ulang setelahnya).
 - Tanpa perubahan struktur database, tanpa dependensi baru — cukup unggah isi ZIP
   seperti biasa, lalu Redeploy.
+
+**20. Pembaruan versi 1.3.7 — Koreksi akses masuk (bug v1.3.6): membuka platform tanpa sesi kini ke halaman login**
+- **Masalah**: pada v1.3.6, semua pengunjung tanpa sesi (termasuk pemilik akun yang
+  hendak masuk) langsung dialihkan ke mukminnasri.com — halaman login tidak pernah
+  terlihat sehingga platform mustahil dimasuki ("selalu ke web utama").
+- **Koreksi**: membuka halaman terlindungi tanpa sesi (peramban baru, tab baru, sesi
+  hangus) kini diarahkan ke **halaman login /login** platform. Pengguna dapat masuk
+  seperti biasa; sesi tetap tidak dibawa antar-peramban/tab (wajib masuk ulang).
+- **Perilaku yang TIDAK berubah** (tetap kembali ke mukminnasri.com):
+  - Tombol **Keluar** (logout) di sidebar / dialog keluar / pasca-ubah kata sandi;
+  - **Diam 15 menit** (idle) — peringatan 1 menit sebelumnya, lalu sesi berakhir
+    dan pengguna dikembalikan ke situs utama;
+  - Batas usia sesi maksimal 8 jam.
+- Semua lapisan pengamanan layar v1.3.6 (watermark identitas, blok tangkap layar,
+  tirai kabur, blok cetak/salin) tetap aktif tanpa perubahan.
+- Tanpa perubahan struktur database, tanpa dependensi baru — cukup unggah isi ZIP
+  seperti biasa, lalu Redeploy.
