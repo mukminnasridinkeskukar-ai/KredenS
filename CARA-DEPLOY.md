@@ -424,3 +424,19 @@ bukan hash scrypt milik aplikasi. Kini (v1.3.1) sudah diperbaiki:
   wewenangnya). Tidak ada perubahan struktur database — cukup unggah isi ZIP seperti
   biasa; contoh hasil: `Contoh-Template-SPK-Word.docx` (terlampir bersama panduan).
 
+
+**18. Pembaruan versi 1.3.5 — Logo baru KREDENS (dari desain healthcare terbaru)**
+- Logo KREDENS diperbarui sesuai desain baru: huruf **K** bergradasi biru–teal dengan
+  palang medis putih, siluet tenaga kesehatan berstetoskop, ikon dokumen, dan perisai
+  hijau bertanda centang (simbol kredensial & keamanan).
+- Logo kini tampil **jelas dan tajam** di semua titik utama aplikasi:
+  - Halaman **Masuk** dan **Daftar** — kartu putih membulat besar (80 px) pada panel
+    hijau, sehingga warna logo kontras dan mudah dikenali;
+  - **Sidebar** aplikasi (desktop & drawer mobile) — kartu putih 44 px;
+  - **Banner sambutan** dashboard — kartu putih di sisi kanan banner;
+  - **Favicon** tab peramban (ikon baru menggantikan favicon lama).
+- Berkas logo: `public/logo-mark.png` (ikon K persegi) dan `public/logo-full.png`
+  (logo utuh dengan tulisan KREDENS) — sudah dioptimalkan dan bebas latar belakang.
+- Tidak ada perubahan struktur database, tidak ada dependensi baru — cukup unggah isi
+  ZIP seperti biasa (hapus file lama yang tidak ada di ZIP, termasuk `public/logo.svg`
+  lama bila masih ada), lalu Redeploy.

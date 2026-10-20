@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import {
@@ -16,7 +17,6 @@ import {
   LogOut,
   ChevronDown,
   Menu,
-  HeartPulse,
   Lock,
   FileText,
   FileCheck,
@@ -135,8 +135,14 @@ const NON_ASESI_NAV: Record<string, NavEntry[]> = {
 function Brand() {
   return (
     <div className="flex items-center gap-3 px-4 py-5">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <HeartPulse className="h-6 w-6" />
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-border shadow-sm">
+        <Image
+          src="/logo-mark.png"
+          alt="Logo KREDENS"
+          width={40}
+          height={40}
+          className="h-10 w-10 object-contain"
+        />
       </div>
       <div className="min-w-0">
         <p className="truncate text-lg font-bold tracking-tight text-foreground">{APP_NAME}</p>

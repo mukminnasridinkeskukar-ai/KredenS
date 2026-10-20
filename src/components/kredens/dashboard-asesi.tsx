@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -48,7 +49,18 @@ export function DashboardAsesi({
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Sambutan */}
-      <div className="rounded-2xl border bg-gradient-to-br from-primary to-emerald-700 p-6 text-primary-foreground shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary to-emerald-700 p-6 text-primary-foreground shadow-sm sm:pr-36">
+        <div className="absolute -right-4 -top-4 hidden h-28 w-28 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-sm sm:flex">
+          <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-white shadow-md">
+            <Image
+              src="/logo-mark.png"
+              alt="Logo KREDENS"
+              width={64}
+              height={64}
+              className="h-16 w-16 object-contain"
+            />
+          </div>
+        </div>
         <p className="text-sm text-primary-foreground/80">Selamat datang di KREDENS</p>
         <h1 className="mt-1 text-xl font-bold sm:text-2xl">{nama || 'Asesi'}</h1>
         <p className="mt-2 max-w-2xl text-sm text-primary-foreground/90">

@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
-import { HeartPulse, Loader2, Lock, Mail } from 'lucide-react'
+import { Loader2, Lock, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -53,9 +54,16 @@ export default function LoginPage() {
       {/* Panel kiri — branding */}
       <div className="relative flex min-h-[220px] flex-col justify-between bg-primary px-6 py-8 text-primary-foreground lg:min-h-screen lg:w-[46%] lg:px-12 lg:py-12">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-foreground/15 backdrop-blur">
-              <HeartPulse className="h-7 w-7" />
+          <div className="flex items-center gap-4">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white shadow-lg ring-1 ring-black/10">
+              <Image
+                src="/logo-mark.png"
+                alt="Logo KREDENS"
+                width={64}
+                height={64}
+                priority
+                className="h-16 w-16 object-contain"
+              />
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">{APP_NAME}</h1>
