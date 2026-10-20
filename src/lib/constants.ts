@@ -193,3 +193,11 @@ export const JENIS_KELAMIN = ['Laki-laki', 'Perempuan'] as const
 // (tabel KewenanganTemplate — sumber: RINCIAN KEWENANGAN KLINIS REVISI BARU).
 // Diakses via GET /api/kewenangan-template (otomatis sesuai jenisProfesi
 // pada Riwayat Hidup asesi).
+
+// Situs utama organisasi — tujuan pengembalian saat logout / sesi habis /
+// akses tanpa sesi (pengamanan sesi, v1.3.6). Dapat ditimpa via env publik.
+export const SITUS_UTAMA =
+  process.env.NEXT_PUBLIC_SITUS_UTAMA || 'https://mukminnasri.com'
+
+// Batas waktu diam (idle) sebelum sesi diakhiri otomatis (menit).
+export const BATAS_IDLE_MENIT = 15

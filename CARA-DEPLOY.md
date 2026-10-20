@@ -440,3 +440,32 @@ bukan hash scrypt milik aplikasi. Kini (v1.3.1) sudah diperbaiki:
 - Tidak ada perubahan struktur database, tidak ada dependensi baru — cukup unggah isi
   ZIP seperti biasa (hapus file lama yang tidak ada di ZIP, termasuk `public/logo.svg`
   lama bila masih ada), lalu Redeploy.
+
+**19. Pembaruan versi 1.3.6 — Pengamanan layar & pengembalian otomatis ke situs utama (mukminnasri.com)**
+- **Pengamanan layar standar** kini aktif di seluruh halaman aplikasi:
+  - **Watermark identitas**: nama, email, dan tanggal pengguna tercetak samar berulang
+    secara diagonal di seluruh halaman — konten yang bocor dapat dilacak pemiliknya.
+  - **Tombol PrintScreen** menampilkan peringatan dan papan klip dikosongkan;
+    **Ctrl/Cmd+P** (cetak), **Ctrl/Cmd+S** (simpan), **Ctrl/Cmd+U**, **F12**, dan
+    **Ctrl/Cmd+Shift+I/J/C** (alat pengembang) dinonaktifkan;
+    **penyalinan konten** di luar kolom formulir diblokir; **klik kanan** dinonaktifkan;
+    **pencetakan halaman** menghasilkan halaman kosong bertuliskan perintah memakai
+    fitur unduh resmi (formulir PDF/Word resmi tetap dapat diunduh seperti biasa).
+  - **Konten otomatis disembunyikan (kabur)** saat jendela aplikasi tidak aktif —
+    termasuk saat alat tangkap layar di luar peramban dibuka — dan tampil kembali
+    saat jendela diaktifkan.
+  - Catat: peramban tidak dapat mencegah 100% tangkapan layar di tingkat sistem
+    operasi (mis. tangkapan layar bawaan macOS/Android); lapisan di atas adalah
+    praktik standar aplikasi web pemerintah + penandaan identitas sebagai pencegah.
+- **Pengembalian ke situs utama mukminnasri.com** pada kondisi berikut:
+  - **Logout** (menu Keluar di sidebar maupun keluar otomatis setelah ubah kata sandi);
+  - **Membuka aplikasi tanpa sesi** (baru buka peramban, tab baru, sesi hangus) —
+    semua halaman terlindungi dialihkan ke situs utama; halaman **/login** tetap
+    dapat dibuka langsung oleh yang mengetahui tautannya;
+  - **Diam tanpa aktivitas 15 menit** — muncul peringatan 1 menit sebelumnya
+    (dapat menekan "Lanjutkan Sesi"), selanjutnya sesi diakhiri otomatis dan
+    pengguna dikembalikan ke situs utama.
+- Pengerasan tambahan: usia maksimal sesi login 8 jam (perpanjangan otomatis selama
+  pengguna aktif; wajib masuk ulang setelahnya).
+- Tanpa perubahan struktur database, tanpa dependensi baru — cukup unggah isi ZIP
+  seperti biasa, lalu Redeploy.

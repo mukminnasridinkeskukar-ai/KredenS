@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { signOut } from 'next-auth/react'
+import { keluarKeSitusUtama } from '@/lib/keluar'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -101,7 +101,7 @@ export default function AkunSayaPage() {
     if (res.ok) {
       toast.success('Kata sandi berhasil diubah. Silakan login ulang dengan sandi baru.')
       setSandiLama(''); setSandiBaru(''); setKonfirmasi('')
-      setTimeout(() => signOut({ callbackUrl: '/login' }), 1500)
+      setTimeout(() => void keluarKeSitusUtama(), 1500)
     } else {
       toast.error(d.error ?? 'Gagal mengubah kata sandi')
     }
@@ -253,7 +253,7 @@ export default function AkunSayaPage() {
                     <AlertDialogCancel>Batal</AlertDialogCancel>
                     <AlertDialogAction
                       className="bg-red-600 hover:bg-red-700"
-                      onClick={() => signOut({ callbackUrl: '/login' })}
+                      onClick={() => void keluarKeSitusUtama()}
                     >
                       Keluar
                     </AlertDialogAction>

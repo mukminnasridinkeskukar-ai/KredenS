@@ -148,3 +148,46 @@
     break-inside: avoid;
   }
 }
+
+/* ============================================================
+   PENGAMANAN LAYAR KREDENS (v1.3.6)
+   ============================================================ */
+
+/* Watermark identitas: lapisan penuh, tidak mengganggu interaksi */
+.pengaman-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+
+/* Cegah seleksi teks & panggilan tautan panjang (iOS) — input tetap bebas */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+select,
+[contenteditable='true'],
+[contenteditable=''] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Pencetakan dinonaktifkan: kosongkan halaman, tampilkan pemberitahuan */
+@media print {
+  body {
+    display: none !important;
+  }
+  html::after {
+    content: 'Konten KREDENS tidak dapat dicetak. Gunakan fitur unduh resmi pada aplikasi untuk dokumen resmi.';
+    display: block;
+    padding: 48px 32px;
+    font-family: sans-serif;
+    font-size: 15px;
+    color: #0d4a40;
+  }
+}

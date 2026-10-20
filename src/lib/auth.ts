@@ -11,7 +11,9 @@ import { cariPenggunaByEmail } from '@/lib/cari-user'
 import { ensureDbReady } from '@/lib/bootstrap'
 
 export const authOptions: NextAuthOptions = {
-  session: { strategy: 'jwt' },
+  // v1.3.6 — batas keras usia sesi 8 jam (pengamanan sesi); batas diam 15 menit
+  // ditegakkan di sisi peramban oleh komponen PengamanLayar (AppShell).
+  session: { strategy: 'jwt', maxAge: 60 * 60 * 8 },
   secret: process.env.NEXTAUTH_SECRET ?? 'kredens-dev-secret-change-me',
   pages: { signIn: '/login' },
   providers: [

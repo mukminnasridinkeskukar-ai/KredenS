@@ -4,7 +4,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
-import { signOut } from 'next-auth/react'
 import {
   LayoutDashboard,
   FilePlus2,
@@ -29,6 +28,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { keluarKeSitusUtama } from '@/lib/keluar'
+import { PengamanLayar } from '@/components/kredens/pengaman-layar'
 import {
   Collapsible,
   CollapsibleContent,
@@ -247,7 +248,7 @@ function SidebarContent({
         </p>
         <NavLink item={{ label: 'Profil dan Keamanan', href: '/akun-saya', icon: UserCircle }} onNavigate={onNavigate} />
         <button
-          onClick={() => signOut({ callbackUrl: '/login' })}
+          onClick={() => void keluarKeSitusUtama()}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 min-h-[44px]"
         >
           <LogOut className="h-4.5 w-4.5 shrink-0" />
@@ -278,6 +279,8 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-muted/40">
+      {/* Pengamanan layar: watermark identitas + blok tangkap/cetak/salin + batas diam */}
+      <PengamanLayar nama={userNama ?? 'Pengguna'} email={userEmail ?? '-'} />
       {/* Sidebar desktop */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r bg-sidebar text-sidebar-foreground lg:block">
         <SidebarContent role={role} userNama={userNama} userEmail={userEmail} />
