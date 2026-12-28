@@ -1,0 +1,126 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Eye, ShieldCheck } from "lucide-react";
+import { PageHeader, Badge, Button, Modal, Field, Select, Textarea, useToast, Spinner } from "@/components/ui";
+import { DataTable } from "@/components/DataTable";
+import { getSupabase, dbErrorMessage } from "@/lib/supabase";
+import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
+import { APP_SELECT, fetchApplications } from "@/lib/queries";
+import type { CredentialingApplication } from "@/lib/types";
+import { fmtDate } from "@/lib/utils";
+
+interface Row {
+  id: string;
+  number: string;
+  name: string;
+  type: string;
+  profession: string;
+  facility: string;
+  status: string;
+  statusLabel: string;
+  submitted: string;
+}
+
+export default function SuperadminPengajuanPage() {
+  const { push } = useToast();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [apps, setApps] = useState<CredentialingApplication[]>([]);
+  const [override, setOverride] = useState<CredentialingApplication | null>(null);
+  const [newStatus, setNewStatus] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const list = await fetchApplications(getSupabase()!, {}).catch(() => [] as CredentialingApplication[]);
+    setApps(list);
+    setRows(list.map((a) => ({
+      id: a.id,
+      number: a.application_number,
+      name: a.profiles?.full_name ?? "-",
+      type: APPLICATION_TYPE_LABEL[a.type],
+      profession: a.professions?.name ?? "-",
+      facility: a.facilities?.name ?? "-",
+      status: a.status,
+      statusLabel: APPLICATION_STATUS_LABEL[a.status],
+      submitted: a.submitted_at ?? "",
+    })));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const allStatuses = useMemo(() => Object.entries(APPLICATION_STATUS_LABEL), []);
+
+  async function applyOverride() {
+    if (!override || !newStatus) return;
+    if (newStatus === "ditolak" && !note.trim()) {
+      push("Penolakan wajib disertai alasan.", "error"); return;
+    }
+    setBusy(true);
+    try {
+      const sb = getSupabase()!;
+      const payload: Record<string, unknown> = { status: newStatus };
+      if (newStatus === "ditolak") payload.rejection_reason = note;
+      if (newStatus !== override.status) {
+        payload.current_stage = APPLICATION_STATUS_LABEL[newStatus as keyof typeof APPLICATION_STATUS_LABEL];
+      }
+      const { error } = await sb.from("credentialing_applications").update(payload).eq("id", override.id);
+      if (error) { push(dbErrorMessage(error), "error"); return; }
+      push("Status diperbarui (Superadmin bypass — seluruh perubahan tercatat pada audit log).");
+      setOverride(null); setNewStatus(""); setNote("");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (rows === null) return <Spinner label="Memuat seluruh pengajuan..." />;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Pengajuan Kredensial (Seluruh Sistem)"
+        subtitle="Monitoring seluruh pengajuan fasilitas — perubahan status melewati guard alur dan tercatat di audit log" />
+
+      <DataTable<Row>
+        columns={[
+          { key: "number", header: "No. Pengajuan", sortValue: (r) => r.number },
+          { key: "name", header: "Asesi", sortValue: (r) => r.name },
+          { key: "type", header: "Jenis" },
+          { key: "profession", header: "Profesi" },
+          { key: "facility", header: "Fasilitas" },
+          { key: "submitted", header: "Diajukan", sortValue: (r) => r.submitted, render: (r) => r.submitted ? fmtDate(r.submitted) : "-" },
+          { key: "statusLabel", header: "Status", render: (r) => <Badge tone={APPLICATION_STATUS_TONE[r.status as keyof typeof APPLICATION_STATUS_TONE] ?? "bg-slate-100 text-slate-700 border-slate-200"}>{r.statusLabel}</Badge> },
+          { key: "aksi", header: "Aksi", render: (r) => (
+            <div className="flex gap-1">
+              <Link href={`/asesi/pengajuan/detail?id=${r.id}`}>
+                <Button size="sm" variant="outline" title="Lihat detail"><Eye className="h-3 w-3" /></Button>
+              </Link>
+              <Button size="sm" variant="ghost" title="Ubah status (bypass)"
+                onClick={() => { setOverride(apps.find((a) => a.id === r.id) ?? null); setNewStatus(""); setNote(""); }}>
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+              </Button>
+            </div>
+          ) },
+        ]}
+        rows={rows}
+        searchKeys={["number", "name", "profession", "facility"]}
+      />
+
+      <Modal open={!!override} onClose={() => setOverride(null)} title="Ubah Status Pengajuan (Superadmin)">
+        <Field label="Status Baru" required>
+          <Select value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
+            {allStatuses.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Catatan / Alasan" hint="Wajib bila status ditolak">
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+        <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-800">
+          Perubahan status oleh Superadmin mengabaikan guard transisi namun tetap dicatat lengkap pada audit log
+          (pengguna, waktu, perubahan). Gunakan hanya untuk koreksi administratif yang sah.
+        </p>
+        <Button className="mt-4 w-full" loading={busy} onClick={applyOverride}>Terapkan</Button>
+      </Modal>
+    </div>
+  );
+}

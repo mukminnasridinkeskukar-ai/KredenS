@@ -1,0 +1,56 @@
+"use client";
+import { SimpleCrud } from "@/components/SimpleCrud";
+import { Badge } from "@/components/ui";
+import type { Facility } from "@/lib/types";
+
+export default function SuperadminFasilitasPage() {
+  return (
+    <SimpleCrud<Facility>
+      title="Fasilitas Kesehatan"
+      subtitle="Kelola daftar Puskesmas dan fasilitas kesehatan di Kabupaten Kutai Kartanegara (32 Puskesmas di 20 kecamatan)"
+      table="facilities"
+      orderBy="name"
+      searchKeys={["code", "name", "sub_district"]}
+      labelFn={(r) => r.name}
+      onDeleteMessage="Menghapus fasilitas akan melepas keterkaitan data pengguna. Lanjutkan?"
+      columns={[
+        { key: "code", header: "Kode", sortValue: (r) => r.code },
+        { key: "name", header: "Nama Fasilitas", sortValue: (r) => r.name },
+        { key: "type", header: "Jenis" },
+        { key: "sub_district", header: "Kecamatan" },
+        { key: "phone", header: "Telepon", render: (r) => r.phone ?? "-" },
+        { key: "is_active", header: "Status", render: (r) => (
+          <Badge tone={r.is_active ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600 border-slate-200"}>
+            {r.is_active ? "Aktif" : "Nonaktif"}
+          </Badge>
+        ) },
+      ]}
+      fields={[
+        { key: "code", label: "Kode", type: "text", required: true, hint: "cth: PKM-TGR" },
+        { key: "name", label: "Nama Fasilitas", type: "text", required: true },
+        { key: "type", label: "Jenis", type: "select", required: true, options: [
+          { value: "puskesmas", label: "Puskesmas" },
+          { value: "rumah_sakit", label: "Rumah Sakit" },
+          { value: "klinik", label: "Klinik" },
+          { value: "lainnya", label: "Lainnya" },
+        ] },
+        { key: "sub_district", label: "Kecamatan", type: "text" },
+        { key: "address", label: "Alamat", type: "text", colSpan: true },
+        { key: "phone", label: "Telepon", type: "text" },
+        { key: "notes", label: "Catatan", type: "textarea" },
+        { key: "is_active", label: "Status Aktif", type: "checkbox" },
+      ]}
+      defaults={{ type: "puskesmas", is_active: true }}
+      importable
+      importFields={[
+        { csv: "code", key: "code", required: true },
+        { csv: "name", key: "name", required: true },
+        { csv: "type", key: "type" },
+        { csv: "sub_district", key: "sub_district" },
+        { csv: "address", key: "address" },
+        { csv: "phone", key: "phone" },
+      ]}
+      importSample={{ code: "PKM-XXX", name: "Puskesmas Contoh", type: "puskesmas", sub_district: "Kecamatan", address: "Alamat", phone: "0541-xxxx" }}
+    />
+  );
+}

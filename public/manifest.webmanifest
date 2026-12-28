@@ -1,0 +1,20 @@
+{
+  "name": "KREDENS Kukar",
+  "short_name": "KREDENS",
+  "description": "Kredensial Tenaga Medis dan Tenaga Kesehatan Kabupaten Kutai Kartanegara — Dinas Kesehatan Kutai Kartanegara",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B3B5C",
+  "theme_color": "#0B3B5C",
+  "lang": "id",
+  "dir": "ltr",
+  "categories": ["government", "health", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "prefer_related_applications": false
+}

@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-brand-navy: #0F2E4C;
+  --color-brand-deep: #0B3B5C;
+  --color-brand-teal: #0E7490;
+  --color-brand-gold: #C9A227;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #F6F9FB;
+  color: #1E293B;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Splash screen */
+@keyframes splashPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: 0.92; }
+}
+.splash-logo {
+  animation: splashPulse 2.4s ease-in-out infinite;
+}
+
+/* Hero gradient & pattern (pattern sebagai overlay ::before agar tidak
+   menimpa background-image gradient) */
+.hero-gradient {
+  background-color: #0B3B5C;
+  background-image:
+    radial-gradient(1200px 500px at 80% -10%, rgba(14, 116, 144, 0.35), transparent 60%),
+    radial-gradient(900px 420px at 10% 110%, rgba(201, 162, 39, 0.18), transparent 60%),
+    linear-gradient(160deg, #0B3B5C 0%, #0F2E4C 55%, #0a2740 100%);
+}
+.hero-pattern {
+  position: relative;
+  isolation: isolate;
+}
+.hero-pattern::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Animasi ringan */
+@keyframes toastIn {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-toast { animation: toastIn 0.25s ease-out; }
+
+@keyframes fadeUp {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-fadeup { animation: fadeUp 0.45s ease-out both; }
+
+@keyframes marqueeY {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+
+/* Scrollbar halus */
+::-webkit-scrollbar { height: 8px; width: 8px; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Print surat penugasan */
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .print-page { box-shadow: none !important; margin: 0 !important; max-width: none !important; width: 100% !important; }
+}
