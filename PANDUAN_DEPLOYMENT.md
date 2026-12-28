@@ -75,10 +75,13 @@ git push -u origin main
 
 1. Dashboard Cloudflare → **Workers & Pages → Create → Pages → Connect to Git** → pilih repo.
 2. Konfigurasi build:
-   - **Framework preset:** `Next.js (Static Export)` (atau pilih *None* dan isi manual)
+   - **Framework preset:** `None` (static export — jangan pilih preset Next.js serverless)
    - **Build command:** `npx next build`
    - **Build output directory:** `out`
-   - **Node.js version:** environment variable `NODE_VERSION` = `20` (atau lebih baru)
+   - **Production branch:** `main`
+   - **Node.js version:** sudah otomatis dari file `.node-version` / `.nvmrc` (22) yang ada di repo.
+     Alternatif: environment variable `NODE_VERSION` = `22`. **Next 16 menolak Node < 20.9 —
+     tanpa pin ini build gagal dan pages.dev menampilkan 404.**
 3. **Environment variables** (Production *dan* Preview):
 
    | Variabel | Nilai |
