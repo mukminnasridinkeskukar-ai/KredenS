@@ -58,6 +58,9 @@ npm run dev                   # http://localhost:3000
 npm run build                 # hasil static export di folder out/
 ```
 
+**Setup database proyek Supabase baru:** paste sekali `supabase/INSTALL_LENGKAP.sql`
+ke SQL Editor (skema + RLS + trigger + storage + seed + penguatan keamanan dalam satu file).
+
 ## Akun & Login
 
 - Login menggunakan **username + password** (bukan email). Username dipetakan secara

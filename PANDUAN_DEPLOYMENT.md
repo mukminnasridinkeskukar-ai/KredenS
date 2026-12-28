@@ -9,12 +9,15 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
 
 1. Buka [supabase.com](https://supabase.com) → **New project**.
    - Nama: `kredens-kukar`, region terdekat (Singapore), simpan password database.
-2. Setelah proyek aktif, buka **SQL Editor** → paste seluruh isi
-   `supabase/migrations/001_init_kredens_kukar.sql` → **Run**.
-   (Semua tabel, RLS, trigger, bucket storage, dan data referensi dibuat oleh file ini.)
-3. **WAJIB**: paste seluruh isi `supabase/migrations/003_security_hardening.sql` → **Run**.
-   File ini memuat perbaikan keamanan hasil audit (eskalasi role saat registrasi, scope
-   penyimpanan, guard penetapan, RPC penetapan atomik). Idempotent — aman dijalankan ulang.
+2. **Cara cepat (disarankan untuk proyek baru):** buka **SQL Editor** → paste seluruh isi
+   `supabase/INSTALL_LENGKAP.sql` → **Run**. Satu file berisi semuanya: 31 tabel + RLS +
+   trigger + bucket storage + seed data + pengamanan hasil audit (003 sudah terintegrasi).
+3. **Cara bertahap (untuk proyek yang sudah berjalan):**
+   - Jalankan `supabase/migrations/001_init_kredens_kukar.sql` → **Run**
+     (tabel, RLS awal, trigger, bucket storage, seed).
+   - **WAJIB**: jalankan `supabase/migrations/003_security_hardening.sql` → **Run**
+     (perbaikan keamanan hasil audit: eskalasi role registrasi, scope penyimpanan,
+     guard penetapan, RPC penetapan atomik). Idempotent — aman dijalankan ulang.
    > Pada database yang SUDAH berjalan (produksi): jalankan 003 tanpa mengubah data apa pun.
    > Berisi `CREATE OR REPLACE` fungsi/policy dan `ALTER TABLE ADD COLUMN IF NOT EXISTS` saja.
 4. *(Opsional, hanya untuk pengujian)* Jalankan `supabase/migrations/002_demo_data_optional.sql`
