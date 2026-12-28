@@ -100,134 +100,12 @@ exception when duplicate_object then null; end $$;
 create sequence if not exists application_number_seq start 1;
 
 -- ============================================================================
--- BAGIAN 2 — FUNGSI BANTU (SECURITY DEFINER, dipakai RLS & trigger)
--- ============================================================================
+-- Postgres memvalidasi body LANGUAGE SQL saat CREATE FUNCTION (mengharuskan
+-- tabel yang dirujuk sudah ada). Karena itu urutan file dianyak:
+-- TABEL (BAGIAN 2) dibuat sebelum FUNGSI BANTU (BAGIAN 3). Pengaman tambahan:
+set check_function_bodies = off;
 
--- Role pengguna aktif
-create or replace function public.app_user_role(uid uuid)
-returns public.user_role_enum language sql stable security definer set search_path = public as $$
-  select role from public.user_roles where user_id = uid and is_active order by created_at limit 1;
-$$;
-
-create or replace function public.has_role(uid uuid, r public.user_role_enum)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.user_roles where user_id = uid and role = r and is_active);
-$$;
-
-create or replace function public.is_superadmin()
-returns boolean language sql stable security definer set search_path = public as $$
-  select public.has_role(auth.uid(), 'superadmin');
-$$;
-
--- Fasilitas milik pengguna (kepala puskesmas / tenaga)
-create or replace function public.user_facility_ids(uid uuid)
-returns setof uuid language sql stable security definer set search_path = public as $$
-  select fu.facility_id from public.facility_users fu where fu.user_id = uid;
-$$;
-
-create or replace function public.is_facility_head_of(fid uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1 from public.facility_users fu
-    where fu.user_id = auth.uid() and fu.facility_id = fid and fu.role_in_facility = 'kepala'
-  );
-$$;
-
--- Kewenangan melihat satu pengajuan kredensial
-create or replace function public.can_view_application(app uuid)
-returns boolean language plpgsql stable security definer set search_path = public as $$
-declare v boolean; v_fac uuid; v_kp boolean := false;
-begin
-  if auth.uid() is null then return false; end if;
-  if public.is_superadmin() then return true; end if;
-  -- pemohon
-  select (applicant_id = auth.uid()) into v from public.credentialing_applications where id = app;
-  if v is not null and v then return true; end if;
-  -- operator yang ditugaskan
-  if exists (select 1 from public.operator_assignments oa
-             where oa.application_id = app and oa.operator_id = auth.uid() and oa.is_active) then
-    return true;
-  end if;
-  -- asesor yang ditugaskan
-  if exists (select 1 from public.assessor_assignments aa
-             where aa.application_id = app and aa.assessor_id = auth.uid() and aa.is_active) then
-    return true;
-  end if;
-  -- kepala puskesmas atas fasilitas pemohon
-  select facility_id into v_fac from public.credentialing_applications where id = app;
-  if v_fac is not null and public.is_facility_head_of(v_fac) then
-    return true;
-  end if;
-  return false;
-end $$;
-
-create or replace function public.is_assigned_operator(app uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.operator_assignments
-                 where application_id = app and operator_id = auth.uid() and is_active);
-$$;
-
-create or replace function public.is_assigned_assessor(app uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.assessor_assignments
-                 where application_id = app and assessor_id = auth.uid() and is_active);
-$$;
-
-create or replace function public.is_applicant(app uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.credentialing_applications
-                 where id = app and applicant_id = auth.uid());
-$$;
-
--- Nilai pengaturan sistem dengan nilai bawaan
-create or replace function public.get_setting(skey text, sdefault text default null)
-returns text language plpgsql stable security definer set search_path = public as $$
-declare v text;
-begin
-  select value->>'value' into v from public.system_settings where key = skey;
-  return coalesce(v, sdefault);
-end $$;
-
--- Pengirim notifikasi (hanya untuk trigger / fungsi definer)
-create or replace function public.notify(uid uuid, ntype text, ntitle text, nbody text, nlink text default null)
-returns void language plpgsql security definer set search_path = public as $$
-begin
-  if uid is null then return; end if;
-  insert into public.notifications (user_id, type, title, body, link)
-  values (uid, ntype, ntitle, nbody, nlink);
-end $$;
-
--- Label status untuk pesan notifikasi
-create or replace function public.status_label(s public.application_status_enum)
-returns text language sql immutable as $$
-  select case s
-    when 'draft' then 'Draft'
-    when 'diajukan' then 'Diajukan'
-    when 'menunggu_verifikasi' then 'Menunggu Verifikasi'
-    when 'dalam_pemeriksaan' then 'Dalam Pemeriksaan'
-    when 'perlu_perbaikan' then 'Perlu Perbaikan'
-    when 'terverifikasi' then 'Terverifikasi'
-    when 'menunggu_penilaian' then 'Menunggu Penilaian'
-    when 'dalam_penilaian' then 'Dalam Penilaian'
-    when 'menunggu_rekomendasi' then 'Menunggu Rekomendasi'
-    when 'menunggu_persetujuan' then 'Menunggu Persetujuan'
-    when 'disetujui' then 'Disetujui'
-    when 'ditolak' then 'Ditolak'
-    when 'selesai' then 'Selesai'
-    when 'rekredensial' then 'Rekredensial'
-  end;
-$$;
-
-grant execute on function
-  public.app_user_role(uuid), public.has_role(uuid, public.user_role_enum), public.is_superadmin(),
-  public.user_facility_ids(uuid), public.is_facility_head_of(uuid), public.can_view_application(uuid),
-  public.is_assigned_operator(uuid), public.is_assigned_assessor(uuid), public.is_applicant(uuid),
-  public.get_setting(text, text), public.status_label(public.application_status_enum)
-to anon, authenticated;
-revoke execute on function public.notify(uuid, text, text, text, text) from anon, authenticated;
-
--- ============================================================================
--- BAGIAN 3 — TABEL UTAMA
+-- BAGIAN 2 — TABEL UTAMA (dibuat sebelum fungsi bantu)
 -- ============================================================================
 
 create table if not exists public.profiles (
@@ -719,6 +597,133 @@ begin
     execute format('create trigger trg_touch_%s before update on public.%I for each row execute function public.touch_updated_at()', t, t);
   end loop;
 end $$;
+
+-- ============================================================================
+-- BAGIAN 3 — FUNGSI BANTU (SECURITY DEFINER, dipakai RLS & trigger)
+-- ============================================================================
+
+-- Role pengguna aktif
+create or replace function public.app_user_role(uid uuid)
+returns public.user_role_enum language sql stable security definer set search_path = public as $$
+  select role from public.user_roles where user_id = uid and is_active order by created_at limit 1;
+$$;
+
+create or replace function public.has_role(uid uuid, r public.user_role_enum)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = uid and role = r and is_active);
+$$;
+
+create or replace function public.is_superadmin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.has_role(auth.uid(), 'superadmin');
+$$;
+
+-- Fasilitas milik pengguna (kepala puskesmas / tenaga)
+create or replace function public.user_facility_ids(uid uuid)
+returns setof uuid language sql stable security definer set search_path = public as $$
+  select fu.facility_id from public.facility_users fu where fu.user_id = uid;
+$$;
+
+create or replace function public.is_facility_head_of(fid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.facility_users fu
+    where fu.user_id = auth.uid() and fu.facility_id = fid and fu.role_in_facility = 'kepala'
+  );
+$$;
+
+-- Kewenangan melihat satu pengajuan kredensial
+create or replace function public.can_view_application(app uuid)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+declare v boolean; v_fac uuid; v_kp boolean := false;
+begin
+  if auth.uid() is null then return false; end if;
+  if public.is_superadmin() then return true; end if;
+  -- pemohon
+  select (applicant_id = auth.uid()) into v from public.credentialing_applications where id = app;
+  if v is not null and v then return true; end if;
+  -- operator yang ditugaskan
+  if exists (select 1 from public.operator_assignments oa
+             where oa.application_id = app and oa.operator_id = auth.uid() and oa.is_active) then
+    return true;
+  end if;
+  -- asesor yang ditugaskan
+  if exists (select 1 from public.assessor_assignments aa
+             where aa.application_id = app and aa.assessor_id = auth.uid() and aa.is_active) then
+    return true;
+  end if;
+  -- kepala puskesmas atas fasilitas pemohon
+  select facility_id into v_fac from public.credentialing_applications where id = app;
+  if v_fac is not null and public.is_facility_head_of(v_fac) then
+    return true;
+  end if;
+  return false;
+end $$;
+
+create or replace function public.is_assigned_operator(app uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.operator_assignments
+                 where application_id = app and operator_id = auth.uid() and is_active);
+$$;
+
+create or replace function public.is_assigned_assessor(app uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.assessor_assignments
+                 where application_id = app and assessor_id = auth.uid() and is_active);
+$$;
+
+create or replace function public.is_applicant(app uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.credentialing_applications
+                 where id = app and applicant_id = auth.uid());
+$$;
+
+-- Nilai pengaturan sistem dengan nilai bawaan
+create or replace function public.get_setting(skey text, sdefault text default null)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v text;
+begin
+  select value->>'value' into v from public.system_settings where key = skey;
+  return coalesce(v, sdefault);
+end $$;
+
+-- Pengirim notifikasi (hanya untuk trigger / fungsi definer)
+create or replace function public.notify(uid uuid, ntype text, ntitle text, nbody text, nlink text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if uid is null then return; end if;
+  insert into public.notifications (user_id, type, title, body, link)
+  values (uid, ntype, ntitle, nbody, nlink);
+end $$;
+
+-- Label status untuk pesan notifikasi
+create or replace function public.status_label(s public.application_status_enum)
+returns text language sql immutable as $$
+  select case s
+    when 'draft' then 'Draft'
+    when 'diajukan' then 'Diajukan'
+    when 'menunggu_verifikasi' then 'Menunggu Verifikasi'
+    when 'dalam_pemeriksaan' then 'Dalam Pemeriksaan'
+    when 'perlu_perbaikan' then 'Perlu Perbaikan'
+    when 'terverifikasi' then 'Terverifikasi'
+    when 'menunggu_penilaian' then 'Menunggu Penilaian'
+    when 'dalam_penilaian' then 'Dalam Penilaian'
+    when 'menunggu_rekomendasi' then 'Menunggu Rekomendasi'
+    when 'menunggu_persetujuan' then 'Menunggu Persetujuan'
+    when 'disetujui' then 'Disetujui'
+    when 'ditolak' then 'Ditolak'
+    when 'selesai' then 'Selesai'
+    when 'rekredensial' then 'Rekredensial'
+  end;
+$$;
+
+grant execute on function
+  public.app_user_role(uuid), public.has_role(uuid, public.user_role_enum), public.is_superadmin(),
+  public.user_facility_ids(uuid), public.is_facility_head_of(uuid), public.can_view_application(uuid),
+  public.is_assigned_operator(uuid), public.is_assigned_assessor(uuid), public.is_applicant(uuid),
+  public.get_setting(text, text), public.status_label(public.application_status_enum)
+to anon, authenticated;
+revoke execute on function public.notify(uuid, text, text, text, text) from anon, authenticated;
 
 -- ============================================================================
 -- BAGIAN 4 — TRIGGER: PENGGUNA BARU, NOMOR DOKUMEN, AUDIT, NOTIFIKASI
@@ -1849,6 +1854,8 @@ insert into public.system_settings (key, value, description) values
 on conflict (key) do nothing;
 
 -- 7.5 Regulasi terverifikasi (dicek terhadap sumber resmi per Desember 2025)
+-- Indeks unik agar seed tahan dijalankan ulang (on conflict do nothing efektif)
+create unique index if not exists uq_regulations_number on public.regulations(number);
 insert into public.regulations (number, title, year, category, status, summary, relevance, source_url, official_source, notes) values
   ('UU No. 17 Tahun 2023',
    'Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan',
@@ -1910,6 +1917,10 @@ insert into public.clinical_authority_items (profession_id, code, name, descript
 on conflict (profession_id, code) do nothing;
 
 -- 7.8 Pengumuman awal
+-- Indeks unik parsial agar seed tahan dijalankan ulang; pengumuman buatan admin
+-- (created_by terisi) tidak terpengaruh.
+create unique index if not exists uq_announcements_seed_title
+  on public.announcements(title) where created_by is null;
 insert into public.announcements (title, body, category, is_pinned, created_by) values
   ('Selamat Datang di KREDENS Kukar',
    'KREDENS (Kredensial Tenaga Medis dan Tenaga Kesehatan) Kabupaten Kutai Kartanegara kini berjalan secara digital. Tenaga medis dan tenaga kesehatan di lingkungan Puskesmas dapat mengajukan kredensial dan rekredensial secara daring melalui platform ini.',

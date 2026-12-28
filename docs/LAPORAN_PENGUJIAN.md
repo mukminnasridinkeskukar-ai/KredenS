@@ -167,3 +167,11 @@ landing tampil mendekat; regulasi landing hanya berlaku; `no-print` shell; SW ve
 - `p_profiles_select` masih mengizinkan operator/asesor membaca seluruh profil — diperlukan
   untuk dropdown penugasan & penilaian; data sensitif (NIK) terbatas pada kebutuhan alur.
 - Bucket `letters` tersedia namun surat saat ini disajikannya via halaman cetak aplikasi.
+
+## 10.5 Perbaikan Script Database (laporan lapangan — proyek Supabase baru)
+
+| Masalah | Penyebab | Perbaikan |
+|---|---|---|
+| `ERROR 42P01: relation "public.user_roles" does not exist` saat menjalankan script di proyek kosong | Urutan definisi: fungsi bantu `LANGUAGE SQL` (BAGIAN 2) dibuat **sebelum** tabel yang dirujuknya (BAGIAN 3). PostgreSQL memvalidasi body `LANGUAGE SQL` saat `CREATE FUNCTION`, sehingga referensi tabel yang belum ada ditolak | Urutan dianyak permanen: **tabel (BAGIAN 2) dibuat sebelum fungsi bantu (BAGIAN 3)** + `set check_function_bodies = off` sebagai pengaman ganda |
+| Seed `regulations`/`announcements` tidak idempotent (bare `on conflict do nothing` tanpa constraint unik) — dapat terduplikasi bila script dijalankan ulang | Tabel tanpa constraint unik pada kolom seed | Ditambah `uq_regulations_number` (unique) dan `uq_announcements_seed_title` (partial unique, created_by is null) |
+| Verifikasi | `sqlglot` (dialect postgres): **368 statement terparse, 0 error sintaks**; struktur: 31 tabel → 31 RLS enable → 3 bucket → seed → hardening | `supabase/INSTALL_LENGKAP.sql` siap dijalankan sekali jalan pada proyek baru; aman dijalankan ulang |
