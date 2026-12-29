@@ -25,7 +25,7 @@ export default function ProfilPage() {
         address: profile.address ?? "",
       });
     }
-    fetchMyRole().then((r) => setRole(r));
+    fetchMyRole().then((r) => setRole(r.role));
   }, [profile]);
 
   async function save() {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ShieldCheck, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { Button, Field, Input, useToast } from "@/components/ui";
 import { getSupabase, authEmailFor, envConfigured } from "@/lib/supabase";
-import { fetchMyRole } from "@/lib/auth";
+import { fetchMyRole, describeAuthError } from "@/lib/auth";
 import { ROLE_HOME } from "@/lib/constants";
 
 export default function LoginPage() {
@@ -46,9 +46,20 @@ export default function LoginPage() {
         );
         return;
       }
-      const role = await fetchMyRole();
+      // Ambil role efektif dari user_roles (milik sendiri via RLS).
+      const { role, error } = await fetchMyRole();
+      if (error) {
+        // Jujur soal penyebab: kegagalan query ≠ akun tanpa role.
+        setError(describeAuthError(error));
+        return;
+      }
       if (!role) {
-        setError("Login berhasil namun akun belum memiliki peran aktif. Hubungi PIC/Superadmin Dinkes.");
+        setError(
+          "Login berhasil, namun tidak ada peran aktif untuk akun ini pada tabel user_roles. " +
+          "Jika akun seharusnya menjadi Superadmin, jalankan migration 005_fix_auth_login_rls.sql " +
+          "(bagian [F7]) atau supabase/buat_superadmin.sql di SQL Editor Supabase. " +
+          "Untuk pengguna biasa: hubungi PIC/Superadmin Dinkes agar peran ditetapkan."
+        );
         return;
       }
       push("Login berhasil. Mengalihkan...");

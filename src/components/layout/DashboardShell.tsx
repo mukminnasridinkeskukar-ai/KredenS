@@ -7,7 +7,7 @@ import {
   ShieldCheck, FileSignature, Calendar, Clock, Megaphone, Scale, Contact, BarChart3,
   History, Settings, Book, User, Bell, LogOut, Menu, X, AlertCircle, ChevronRight, UserX,
 } from "lucide-react";
-import { useAuth } from "@/lib/auth";
+import { useAuth, describeAuthError } from "@/lib/auth";
 import { SIDEBAR_MENUS, ROLE_LABEL, ROLE_HOME } from "@/lib/constants";
 import type { UserRole, Notification } from "@/lib/types";
 import { cn, fmtDateTime } from "@/lib/utils";
@@ -163,8 +163,9 @@ function NotificationBell() {
 }
 
 export function DashboardShell({ allowedRoles, children }: { allowedRoles?: UserRole[]; children: React.ReactNode }) {
-  const { ready, envReady, user, role, signOut } = useAuth();
+  const { ready, envReady, user, role, roleError, refreshProfile, signOut } = useAuth();
   const [drawer, setDrawer] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -199,8 +200,9 @@ export function DashboardShell({ allowedRoles, children }: { allowedRoles?: User
   }
 
   // Akun tanpa role aktif (mis. dinonaktifkan / data role belum dibuat):
-  // jangan spinner tanpa akhir — tampilkan pesan yang jelas + jalan keluar.
+  // jangan spinner tanpa akhir — tampilkan penyebab nyata + satu kali coba ulang.
   if (!role) {
+    const detail = describeAuthError(roleError);
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F6F9FB] px-4">
         <div className="max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
@@ -208,9 +210,30 @@ export function DashboardShell({ allowedRoles, children }: { allowedRoles?: User
           <h1 className="mt-3 text-lg font-bold text-amber-800">Akun Belum Memiliki Peran</h1>
           <p className="mt-2 text-sm text-amber-700">
             Login berhasil, namun belum ada peran aktif yang terhubung dengan akun Anda.
-            Hubungi PIC/Superadmin Dinkes Kutai Kartanegara agar peran akun ditetapkan.
           </p>
-          <Button variant="outline" className="mt-4" onClick={signOut}>Keluar dari Akun</Button>
+          {detail && (
+            <p className="mt-3 rounded-lg border border-amber-300 bg-white p-3 text-left text-xs leading-relaxed text-amber-900">
+              <b>Penyebab terdeteksi:</b> {detail}
+            </p>
+          )}
+          {!detail && (
+            <p className="mt-2 text-xs text-amber-600">
+              Hubungi PIC/Superadmin Dinkes Kutai Kartanegara agar peran akun ditetapkan.
+            </p>
+          )}
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              disabled={retrying}
+              onClick={async () => {
+                setRetrying(true);
+                try { await refreshProfile(); } finally { setRetrying(false); }
+              }}
+            >
+              {retrying ? "Memeriksa..." : "Coba Periksa Ulang"}
+            </Button>
+            <Button variant="ghost" onClick={signOut}>Keluar dari Akun</Button>
+          </div>
         </div>
       </div>
     );

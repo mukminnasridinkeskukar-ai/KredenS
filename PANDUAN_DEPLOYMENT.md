@@ -18,8 +18,16 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
    - **WAJIB**: jalankan `supabase/migrations/003_security_hardening.sql` → **Run**
      (perbaikan keamanan hasil audit: eskalasi role registrasi, scope penyimpanan,
      guard penetapan, RPC penetapan atomik). Idempotent — aman dijalankan ulang.
-   > Pada database yang SUDAH berjalan (produksi): jalankan 003 tanpa mengubah data apa pun.
-   > Berisi `CREATE OR REPLACE` fungsi/policy dan `ALTER TABLE ADD COLUMN IF NOT EXISTS` saja.
+   - **WAJIB (perbaikan login & role)**: jalankan
+     `supabase/migrations/005_fix_auth_login_rls.sql` → **Run**
+     (kolom `user_roles.updated_at`, trigger `touch_updated_at` defensif, pemulihan
+     GRANT standar Supabase, policy RLS tabel autentikasi, perbaikan akun superadmin).
+     Idempotent — aman dijalankan ulang.
+   - **Verifikasi**: jalankan `supabase/migrations/006_diagnose_auth.sql` → **Run**
+     (read-only; setiap catatan `[D*] MASALAH` menunjuk bagian 005 yang memperbaikinya).
+   > Pada database yang SUDAH berjalan (produksi): jalankan 003 dan 005 tanpa mengubah
+   > data apa pun. Berisi `CREATE OR REPLACE`, `DROP/CREATE POLICY` (semantik sama),
+   > `GRANT` standar, dan `ALTER TABLE ADD COLUMN IF NOT EXISTS` saja.
 4. *(Opsional, hanya untuk pengujian)* Jalankan `supabase/migrations/002_demo_data_optional.sql`
    untuk akun demo semua role (password `Kredens#2026`). **Jangan di produksi.**
    (002 sudah disesuaikan: role demo ditetapkan eksplisit server-side.)

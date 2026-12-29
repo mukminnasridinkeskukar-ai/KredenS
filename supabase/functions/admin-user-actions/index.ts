@@ -47,13 +47,15 @@ Deno.serve(async (req) => {
     const { data: userData, error: userErr } = await admin.auth.getUser(token);
     if (userErr || !userData.user) return json({ error: "Token tidak valid." }, 401);
 
-    const callerRole = await admin
+    const callerRoles = await admin
       .from("user_roles")
       .select("role")
       .eq("user_id", userData.user.id)
-      .eq("is_active", true)
-      .maybeSingle();
-    if (callerRole.data?.role !== "superadmin") {
+      .eq("is_active", true);
+    const ROLE_PRIORITY = ["superadmin", "operator", "kepala_puskesmas", "asesor", "asesi"] as const;
+    const roles = (callerRoles.data ?? []).map((r: { role: string }) => r.role);
+    const effectiveRole = ROLE_PRIORITY.find((p) => roles.includes(p));
+    if (effectiveRole !== "superadmin") {
       return json({ error: "Hanya superadmin yang berwenang." }, 403);
     }
 

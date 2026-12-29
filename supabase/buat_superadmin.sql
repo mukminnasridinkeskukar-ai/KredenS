@@ -13,8 +13,12 @@
 --   3) Login di aplikasi dengan username + password di atas.
 --
 -- PRASYARAT
---   - supabase/INSTALL_LENGKAP.sql (atau 001 + 003) sudah dijalankan → trigger
---     handle_new_user aktif.
+--   - supabase/INSTALL_LENGKAP.sql (atau 001 + 003 + 005) sudah dijalankan → trigger
+--     handle_new_user aktif dan trigger touch_updated_at sudah defensif (005).
+--     Jika script ini pernah GAGAL dengan pesan 'record "new" has no field
+--     "updated_at"', jalankan supabase/migrations/005_fix_auth_login_rls.sql
+--     terlebih dahulu — migration itu juga memperbaiki profil/role akun superadmin
+--     yang tertinggal karena kegagalan sebelumnya.
 --   - Authentication -> Providers -> Email -> "Confirm email" DINONAKTIFKAN
 --     (login memakai email sintetis username@users.kredenskukar.id).
 --
