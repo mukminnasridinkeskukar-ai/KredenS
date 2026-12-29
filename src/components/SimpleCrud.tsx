@@ -38,6 +38,8 @@ export interface SimpleCrudProps<T extends Record<string, any>> {
   importKey?: string;
   extraToolbar?: React.ReactNode;
   filterFn?: (rows: T[]) => T[];
+  /** Naikkan nilainya dari komponen induk untuk memuat ulang data (mis. setelah import massal). */
+  reloadKey?: number;
 }
 
 type ImportRow = { row: string[]; ok: boolean; reason?: string; payload?: Record<string, unknown>; isUpdate?: boolean; keyValue?: string };
@@ -47,7 +49,7 @@ const IMPORT_MAX_ROWS = 2000;
 export function SimpleCrud<T extends Record<string, any>>({
   title, subtitle, table, orderBy = "created_at", columns, fields, defaults,
   searchKeys, labelFn, allowEdit = true, allowDelete = true,
-  onDeleteMessage, importable, importFields, importSample, importKey, extraToolbar, filterFn,
+  onDeleteMessage, importable, importFields, importSample, importKey, extraToolbar, filterFn, reloadKey,
 }: SimpleCrudProps<T>) {
   const { push } = useToast();
   const [rows, setRows] = useState<T[] | null>(null);
@@ -75,6 +77,11 @@ export function SimpleCrud<T extends Record<string, any>>({
   }, [table, orderBy, push]);
 
   useEffect(() => { load(); }, [load]);
+  // reloadKey berubah → muat ulang data (dipakai import massal di luar komponen ini)
+  useEffect(() => {
+    if (reloadKey !== undefined && reloadKey > 0) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
 
   function openAdd() { setCurrent(null); setForm({ ...defaults }); setModal("add"); }
   function openEdit(row: T) {

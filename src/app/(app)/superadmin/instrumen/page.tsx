@@ -19,7 +19,7 @@ export default function SuperadminInstrumenPage() {
   return (
     <SimpleCrud<AssessmentInstrument>
       title="Instrumen Penilaian"
-      subtitle={'Komponen instrumen disusun berdasarkan aspek penilaian kredensial/rekredensial Permenkes 13/2025 Pasal 180 ayat (5)-(6). Format komponen (JSON): [{"key":"...","title":"...","items":[{"key":"...","name":"...","max_score":10}]}]'}
+      subtitle="Komponen instrumen disusun berdasarkan aspek penilaian kredensial/rekredensial Permenkes 13/2025 Pasal 180 ayat (5)-(6). Rubrik penilaian tiap instrumen telah dikonfigurasi — untuk penyesuaian struktur rubrik, hubungi pengelola teknis sistem."
       table="assessment_instruments"
       importKey="code"
       importFields={[
@@ -51,7 +51,7 @@ export default function SuperadminInstrumenPage() {
         { key: "category", label: "Kategori", type: "text", hint: "cth: umum" },
         { key: "profession_id", label: "Khusus Profesi", type: "select", options: profOptions, hint: "Kosongkan bila berlaku umum" },
         { key: "description", label: "Deskripsi", type: "textarea" },
-        { key: "components", label: "Komponen (JSON)", type: "textarea", hint: "Struktur rubrik penilaian dalam format JSON" },
+        { key: "components", label: "Komponen Rubrik (teknis)", type: "textarea", hint: "Rubrik penilaian telah dikonfigurasi sistem — biarkan apa adanya bila tidak yakin" },
         { key: "version", label: "Versi", type: "number" },
         { key: "is_active", label: "Status Aktif", type: "checkbox" },
       ]}
