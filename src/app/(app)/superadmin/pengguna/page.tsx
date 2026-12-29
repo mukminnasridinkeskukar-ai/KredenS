@@ -1,14 +1,13 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ShieldCheck, FileText, Ban, RotateCcw, Trash2, KeyRound, UserPlus, Upload, Download } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Ban, RotateCcw, Trash2, KeyRound, UserPlus, Upload, Download, FileSpreadsheet, Printer, FileDown, Pencil } from "lucide-react";
 import { PageHeader, Badge, Button, Modal, Field, Input, Select, Textarea, ConfirmDialog, useToast, Spinner, Card } from "@/components/ui";
 import { DataTable } from "@/components/DataTable";
-import { FileUpload } from "@/components/FileUpload";
 import { FacilitySelect as FacilitySelectBase, type FacilityOption } from "@/components/FacilitySelect";
 import { ProfessionSelect as ProfessionSelectBase } from "@/components/ProfessionSelect";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { ROLE_LABEL } from "@/lib/constants";
-import { parseCsv } from "@/lib/utils";
+import { parseCsv, readTextFile, downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 import type { Profile, UserRole } from "@/lib/types";
 
 interface Row {
@@ -20,6 +19,7 @@ interface Row {
   email: string;
   phone: string;
   facility: string;
+  facility_id: string;
   status: string;
 }
 
@@ -32,7 +32,10 @@ const EDGE_FN = "admin-user-actions";
 export default function SuperadminPenggunaPage() {
   const { push } = useToast();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [filtered, setFiltered] = useState<Row[]>([]);
   const [modal, setModal] = useState<null | "add">(null);
+  const [editRow, setEditRow] = useState<Row | null>(null);
+  const [editForm, setEditForm] = useState<Record<string, string>>({});
   const [form, setForm] = useState<Record<string, string>>({ role: "asesi" });
   const [busy, setBusy] = useState(false);
   const [fnReady, setFnReady] = useState<boolean | null>(null);
@@ -41,9 +44,11 @@ export default function SuperadminPenggunaPage() {
   const [newPw, setNewPw] = useState<string | null>(null);
   const [importModal, setImportModal] = useState(false);
   const [importText, setImportText] = useState("");
+  const [importFileName, setImportFileName] = useState("");
   const [importing, setImporting] = useState(false);
   const [importReport, setImportReport] = useState<{ ok: number; fail: number; dup: number; lines: string[] } | null>(null);
   const [busyRow, setBusyRow] = useState<string | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     const sb = getSupabase()!;
@@ -53,12 +58,21 @@ export default function SuperadminPenggunaPage() {
       sb.from("facility_users").select("user_id, facility_id"),
       sb.from("facilities").select("id, name"),
     ]);
+    // Prioritas role efektif (superadmin dulu) — selaras dengan auth.tsx & app_user_role()
+    const PRIORITY = ["superadmin", "operator", "kepala_puskesmas", "asesor", "asesi"];
+    const roleList = (roles as { user_id: string; role: string }[]) ?? [];
     const roleMap: Record<string, string> = {};
-    for (const r of (roles as { user_id: string; role: string }[]) ?? []) roleMap[r.user_id] ??= r.role;
+    for (const p of PRIORITY) {
+      for (const r of roleList) if (r.role === p && !(r.user_id in roleMap)) roleMap[r.user_id] = p;
+    }
     const facMap: Record<string, string> = {};
     for (const f of (facilities as { id: string; name: string }[]) ?? []) facMap[f.id] = f.name;
     const facOf: Record<string, string> = {};
-    for (const f of (fmaps as { user_id: string; facility_id: string }[]) ?? []) facOf[f.user_id] ??= facMap[f.facility_id] ?? f.facility_id;
+    const facIdOf: Record<string, string> = {};
+    for (const f of (fmaps as { user_id: string; facility_id: string }[]) ?? []) {
+      facOf[f.user_id] ??= facMap[f.facility_id] ?? f.facility_id;
+      facIdOf[f.user_id] ??= f.facility_id;
+    }
     setRows(((profiles as Profile[]) ?? []).map((p) => ({
       id: p.id,
       username: p.username,
@@ -68,6 +82,7 @@ export default function SuperadminPenggunaPage() {
       email: p.email ?? "-",
       phone: p.phone ?? "-",
       facility: facOf[p.id] ?? "-",
+      facility_id: facIdOf[p.id] ?? "",
       status: p.status,
     })));
   }, []);
@@ -191,6 +206,75 @@ export default function SuperadminPenggunaPage() {
     }
   }
 
+  function openEdit(row: Row) {
+    setEditRow(row);
+    setEditForm({ full_name: row.name === "-" ? "" : row.name, phone: row.phone === "-" ? "" : row.phone, email: row.email === "-" ? "" : row.email, facility_id: row.facility_id ?? "" });
+  }
+
+  async function saveEdit() {
+    if (!editRow) return;
+    if (!editForm.full_name?.trim()) { push("Nama lengkap wajib diisi.", "error"); return; }
+    setBusy(true);
+    try {
+      const sb = getSupabase()!;
+      const { error } = await sb.from("profiles").update({
+        full_name: editForm.full_name.trim(),
+        phone: editForm.phone?.trim() || null,
+        email: editForm.email?.trim() || null,
+      }).eq("id", editRow.id);
+      if (error) { push(dbErrorMessage(error), "error"); return; }
+      if (editForm.facility_id) {
+        const { error: err2 } = await sb.from("facility_users").upsert(
+          {
+            facility_id: editForm.facility_id,
+            user_id: editRow.id,
+            role_in_facility: editRow.role === "kepala_puskesmas" ? "kepala" : "tenaga",
+            is_primary: true,
+          },
+          { onConflict: "facility_id,user_id" }
+        );
+        if (err2) { push(dbErrorMessage(err2), "error"); return; }
+      }
+      push(`Profil ${editRow.username} diperbarui (tercatat di audit log).`);
+      setEditRow(null);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function exportHeadersRows(): { headers: string[]; rows: string[][] } {
+    const list = filtered.length ? filtered : (rows ?? []);
+    return {
+      headers: ["Username", "Nama", "Role", "Email Kontak", "Telepon", "Fasilitas", "Status"],
+      rows: list.map((r) => [r.username, r.name, r.roleLabel, r.email, r.phone, r.facility, r.status]),
+    };
+  }
+  function doExportCsv() {
+    const { headers, rows: rr } = exportHeadersRows();
+    downloadCsv(exportFilename("manajemen-pengguna", "csv"), headers, rr);
+    push(`Export CSV: ${rr.length} baris.`);
+  }
+  function doExportExcel() {
+    const { headers, rows: rr } = exportHeadersRows();
+    exportExcel(exportFilename("manajemen-pengguna", "xls"), "Manajemen Pengguna", headers, rr);
+    push(`Export Excel: ${rr.length} baris.`);
+  }
+  function doPrint() {
+    const { headers, rows: rr } = exportHeadersRows();
+    const okp = printTable({
+      title: "Daftar Pengguna", subtitle: "Manajemen Pengguna — KREDENS Kukar",
+      headers, rows: rr, landscape: true,
+    });
+    if (!okp) push("Popup diblokir browser — izinkan popup untuk mencetak.", "error");
+  }
+  function downloadTemplate() {
+    downloadCsv(exportFilename("template-pengguna", "csv"),
+      ["username", "nama", "role", "nik", "telepon", "email"],
+      [["budi.santoso", "Budi Santoso", "asesi", "5211000000000001", "081234567890", "budi@example.id"]]);
+    push("Template CSV diunduh.");
+  }
+
   async function runImport() {
     setImportReport(null);
     const parsed = parseCsv(importText);
@@ -247,6 +331,9 @@ export default function SuperadminPenggunaPage() {
         actions={
           <>
             <Button variant="outline" onClick={() => { setImportModal(true); setImportReport(null); }}><Upload className="h-4 w-4" /> Import CSV</Button>
+            <Button variant="outline" onClick={doExportCsv} title="Unduh data tampil sebagai CSV"><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="outline" onClick={doExportExcel} title="Unduh data tampil sebagai Excel"><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+            <Button variant="outline" onClick={doPrint} title="Cetak daftar pengguna (A4 landscape)"><Printer className="h-4 w-4" /> Cetak</Button>
             <Button onClick={() => { setForm({ role: "asesi" }); setModal("add"); }}><UserPlus className="h-4 w-4" /> Buat Akun</Button>
           </>
         } />
@@ -276,6 +363,7 @@ export default function SuperadminPenggunaPage() {
           ) },
           { key: "aksi", header: "Aksi", render: (r) => (
             <div className="flex gap-1">
+              <Button size="sm" variant="ghost" title="Ubah data pengguna" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5 text-slate-500" /></Button>
               <Button size="sm" variant="ghost" title="Reset password" onClick={() => { setResetModal(r); setNewPw(null); }}><KeyRound className="h-3.5 w-3.5 text-teal-600" /></Button>
               <Button size="sm" variant="ghost" title={r.status === "nonaktif" ? "Aktifkan" : "Nonaktifkan"} loading={busyRow === r.id}
                 onClick={() => {
@@ -291,7 +379,26 @@ export default function SuperadminPenggunaPage() {
         ]}
         rows={rows}
         searchKeys={["username", "name", "email"]}
+        onFilteredChange={setFiltered}
       />
+
+      {/* Modal Edit data pengguna */}
+      <Modal open={!!editRow} onClose={() => setEditRow(null)} title={`Ubah Data — ${editRow?.username ?? ""}`} wide>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Username"><Input value={editRow?.username ?? ""} disabled /></Field>
+          <Field label="Role" hint="Diubah melalui kolom Role pada tabel (tercatat di audit log)"><Input value={editRow?.roleLabel ?? ""} disabled /></Field>
+          <Field label="Nama Lengkap" required><Input value={editForm.full_name ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))} /></Field>
+          <Field label="Telepon"><Input value={editForm.phone ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} /></Field>
+          <Field label="Email Kontak"><Input type="email" value={editForm.email ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} /></Field>
+          <Field label="Fasilitas Kesehatan" hint="Ditugaskan ulang sebagai anggota fasilitas (kepala bila role Kepala Puskesmas)">
+            <FacilitySelect value={editForm.facility_id ?? ""} onChange={(v) => setEditForm((f) => ({ ...f, facility_id: v }))} />
+          </Field>
+        </div>
+        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-500">
+          Perubahan profil tercatat otomatis pada Audit Log oleh server. NIK tidak dapat diubah di sini untuk menjaga integritas data identitas.
+        </p>
+        <Button className="mt-4 w-full" loading={busy} onClick={saveEdit}>Simpan Perubahan</Button>
+      </Modal>
 
       <Modal open={modal === "add"} onClose={() => setModal(null)} title="Buat Akun Pengguna" wide>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -355,6 +462,22 @@ export default function SuperadminPenggunaPage() {
       />
 
       <Modal open={importModal} onClose={() => setImportModal(false)} title="Import Akun Massal (CSV)" wide>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={downloadTemplate}><FileDown className="h-4 w-4" /> Unduh Template CSV</Button>
+          <input ref={importFileRef} type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                const txt = await readTextFile(f);
+                setImportText(txt); setImportFileName(f.name);
+                push(`File "${f.name}" dimuat. Periksa isi lalu Proses Import.`);
+              } catch (er) { push(er instanceof Error ? er.message : "Gagal membaca file.", "error"); }
+              e.target.value = "";
+            }} />
+          <Button variant="outline" size="sm" onClick={() => importFileRef.current?.click()}><Upload className="h-4 w-4" /> Unggah File CSV</Button>
+          {importFileName && <span className="text-xs font-semibold text-teal-700">File: {importFileName}</span>}
+        </div>
         <p className="mb-2 text-xs text-slate-500">
           Kolom CSV (header): <b>username; nama; role; nik; telepon; email; fasilitas_id; profesi_id</b>.
           Role: superadmin / operator / kepala_puskesmas / asesor / asesi. Duplikat username dilewati.
@@ -364,7 +487,7 @@ export default function SuperadminPenggunaPage() {
           username;nama;role;nik;telepon;email;fasilitas_id;profesi_id
         </p>
         <Textarea className="min-h-[160px] font-mono text-xs" value={importText}
-          onChange={(e) => setImportText(e.target.value)} placeholder="Tempel isi CSV di sini..." />
+          onChange={(e) => setImportText(e.target.value)} placeholder="Unggah file di atas, atau tempel isi CSV di sini..." />
         <Button className="mt-3 w-full" loading={importing} onClick={runImport}>Proses Import</Button>
         {importReport && (
           <Card className="mt-4 p-4">

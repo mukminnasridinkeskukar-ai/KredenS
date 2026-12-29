@@ -9,6 +9,14 @@ export default function SuperadminProfesiPage() {
       title="Profesi"
       subtitle="Daftar profesi Tenaga Medis dan Tenaga Kesehatan (UU 17/2023) yang dapat mengajukan kredensial"
       table="professions"
+      importKey="code"
+      importFields={[
+        { csv: "Kode", key: "code", required: true },
+        { csv: "Nama Profesi", key: "name", required: true },
+        { csv: "Kategori", key: "category", required: true },
+        { csv: "Status Aktif", key: "is_active" },
+      ]}
+      importSample={{ code: "TLM", name: "Ahli Teknologi Laboratorium Medik", category: "tenaga_kesehatan", is_active: "true" }}
       orderBy="name"
       searchKeys={["code", "name"]}
       labelFn={(r) => r.name}

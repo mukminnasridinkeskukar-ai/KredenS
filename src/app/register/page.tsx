@@ -74,8 +74,12 @@ export default function RegisterPage() {
 
       // Pemeriksaan ketersediaan username/NIK SEBELUM signUp: Supabase Auth hanya
       // mengembalikan "Database error saving new user" saat trigger menolak data.
-      const { data: taken } = await sb.rpc("check_registration_available", { p_username: uname, p_nik: form.nik || null });
-      if (taken) { setError(String(taken)); return; }
+      const { data: taken, error: takenErr } = await sb.rpc("check_registration_available", { p_username: uname, p_nik: form.nik || null });
+      if (takenErr) {
+        // Pra-pemeriksaan gagal (mis. RPC belum ada) — registrasi tetap dicoba;
+        // validasi lanjutan dilakukan trigger server.
+        console.warn("check_registration_available tidak tersedia:", takenErr.message);
+      } else if (taken) { setError(String(taken)); return; }
 
       const meta = {
         username: uname,
@@ -105,7 +109,9 @@ export default function RegisterPage() {
       });
       if (err) { setError(dbErrorMessage(err)); return; }
       if (!data.session) {
-        setError("Registrasi terkirim namun konfirmasi email diaktifkan pada proyek Supabase Anda. Nonaktifkan 'Confirm email' di Auth Providers atau selesaikan konfirmasi melalui email.");
+        // Konfirmasi email aktif di proyek Supabase: akun DIBUAT (profil & role
+        // sudah terbentuk oleh trigger) namun login menunggu konfirmasi.
+        setError("Registrasi berhasil tersimpan, namun konfirmasi email AKTIF pada proyek Supabase Anda — akun belum bisa login sebelum dikonfirmasi. Nonaktifkan 'Confirm email' di Authentication → Providers (rekomendasi untuk username tanpa email), atau selesaikan konfirmasi melalui email.");
         return;
       }
       setDone(true);

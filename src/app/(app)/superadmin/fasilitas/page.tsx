@@ -10,6 +10,7 @@ export default function SuperadminFasilitasPage() {
       title="Fasilitas Kesehatan"
       subtitle="Kelola Puskesmas (32 di 20 kecamatan), Rumah Sakit, klinik, apotek, tempat praktik mandiri, balai kesehatan, dan Dinas Kesehatan di Kabupaten Kutai Kartanegara"
       table="facilities"
+      importKey="code"
       orderBy="name"
       searchKeys={["code", "name", "sub_district"]}
       labelFn={(r) => r.name}
@@ -48,12 +49,12 @@ export default function SuperadminFasilitasPage() {
       defaults={{ type: "puskesmas", is_active: true }}
       importable
       importFields={[
-        { csv: "code", key: "code", required: true },
-        { csv: "name", key: "name", required: true },
-        { csv: "type", key: "type" },
-        { csv: "sub_district", key: "sub_district" },
-        { csv: "address", key: "address" },
-        { csv: "phone", key: "phone" },
+        { csv: "Kode", label: "Kode", key: "code", required: true },
+        { csv: "Nama Fasilitas", label: "Nama Fasilitas", key: "name", required: true },
+        { csv: "Jenis", label: "Jenis", key: "type" },
+        { csv: "Kecamatan", label: "Kecamatan", key: "sub_district" },
+        { csv: "Alamat", label: "Alamat", key: "address" },
+        { csv: "Telepon", label: "Telepon", key: "phone" },
       ]}
       importSample={{ code: "PKM-XXX", name: "Puskesmas Contoh", type: "puskesmas", sub_district: "Kecamatan", address: "Alamat", phone: "0541-xxxx" }}
       // jenis pada CSV: puskesmas / rumah_sakit / klinik / apotek / praktik_mandiri / balai_kesehatan / dinas_kesehatan / lainnya

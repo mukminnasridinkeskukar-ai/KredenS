@@ -21,6 +21,16 @@ export default function SuperadminKewenanganPage() {
       title="Item Kewenangan Klinis"
       subtitle="Daftar induk kewenangan klinis per profesi — dipilih pimpinan Puskesmas saat penetapan (Permenkes 13/2025 Ps.178). Sesuaikan dengan kebijakan dan standar profesi yang berlaku."
       table="clinical_authority_items"
+      importKey="code"
+      importFields={[
+        { csv: "Kode", key: "code", required: true },
+        { csv: "Nama Kewenangan", key: "name", required: true },
+        { csv: "Kategori", key: "category" },
+        { csv: "Tingkat Risiko", key: "risk_level" },
+        { csv: "Deskripsi", key: "description" },
+        { csv: "Status Aktif", key: "is_active" },
+      ]}
+      importSample={{ code: "KW-OP-01", name: "Operasi Minor Rawat Jalan", category: "klinis", risk_level: "tinggi", description: "Bedah minor di fasilitas rawat jalan", is_active: "true" }}
       orderBy="code"
       searchKeys={["code", "name"]}
       labelFn={(r) => r.name}

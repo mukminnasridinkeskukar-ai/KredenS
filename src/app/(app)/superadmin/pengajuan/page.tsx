@@ -1,14 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Eye, ShieldCheck } from "lucide-react";
+import { Eye, ShieldCheck, Download, FileSpreadsheet, Printer } from "lucide-react";
 import { PageHeader, Badge, Button, Modal, Field, Select, Textarea, useToast, Spinner } from "@/components/ui";
 import { DataTable } from "@/components/DataTable";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
 import { APP_SELECT, fetchApplications } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
-import { fmtDate } from "@/lib/utils";
+import { fmtDate, downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 
 interface Row {
   id: string;
@@ -74,12 +74,42 @@ export default function SuperadminPengajuanPage() {
     }
   }
 
+  function exportRows(): { headers: string[]; rows: string[][] } {
+    const list = rows ?? [];
+    return {
+      headers: ["No. Pengajuan", "Asesi", "Jenis", "Profesi", "Fasilitas", "Status", "Dikirim"],
+      rows: list.map((r) => [r.number, r.name, r.type, r.profession, r.facility, r.statusLabel, fmtDate(r.submitted)]),
+    };
+  }
+  function doExportCsv() {
+    const { headers, rows: rr } = exportRows();
+    downloadCsv(exportFilename("pengajuan-kredensial", "csv"), headers, rr);
+    push(`Export CSV: ${rr.length} baris.`);
+  }
+  function doExportExcel() {
+    const { headers, rows: rr } = exportRows();
+    exportExcel(exportFilename("pengajuan-kredensial", "xls"), "Pengajuan Kredensial", headers, rr);
+    push(`Export Excel: ${rr.length} baris.`);
+  }
+  function doPrint() {
+    const { headers, rows: rr } = exportRows();
+    const okp = printTable({ title: "Daftar Pengajuan Kredensial", subtitle: "Seluruh sistem — KREDENS Kukar", headers, rows: rr, landscape: true });
+    if (!okp) push("Popup diblokir browser — izinkan popup untuk mencetak.", "error");
+  }
+
   if (rows === null) return <Spinner label="Memuat seluruh pengajuan..." />;
 
   return (
     <div className="space-y-5">
       <PageHeader title="Pengajuan Kredensial (Seluruh Sistem)"
-        subtitle="Monitoring seluruh pengajuan fasilitas — perubahan status melewati guard alur dan tercatat di audit log" />
+        subtitle="Monitoring seluruh pengajuan fasilitas — perubahan status melewati guard alur dan tercatat di audit log"
+        actions={
+          <>
+            <Button variant="outline" onClick={doExportCsv}><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="outline" onClick={doExportExcel}><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+            <Button variant="outline" onClick={doPrint}><Printer className="h-4 w-4" /> Cetak</Button>
+          </>
+        } />
 
       <DataTable<Row>
         columns={[

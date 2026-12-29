@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { UserPlus, UserMinus, Users } from "lucide-react";
+import { UserPlus, UserMinus, Users, Download, FileSpreadsheet, Printer } from "lucide-react";
 import { PageHeader, Card, Badge, Button, Modal, Field, Select, Input, ConfirmDialog, useToast, Spinner, EmptyState } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, dbErrorMessage, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_TYPE_LABEL } from "@/lib/constants";
 import { fetchApplications, settingNumber } from "@/lib/queries";
 import type { AssessorAssignment, CredentialingApplication, OperatorAssignment, Profile } from "@/lib/types";
-import { fmtDate } from "@/lib/utils";
+import { fmtDate, downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 
 interface StaffUser { id: string; full_name: string; username: string }
 
@@ -139,12 +139,53 @@ export function AssignmentManager({ forSuperadmin }: { forSuperadmin?: boolean }
     }
   }
 
+  function assignmentRows(): { headers: string[]; rows: string[][] } {
+    const staffName = (list: StaffUser[], id: string) => list.find((s) => s.id === id)?.full_name ?? "-";
+    const rows = activeApps.map((a) => {
+      const ops = (teamMap[a.id] ?? []).filter((t) => t.is_active).map((t) => staffName(operators, t.operator_id));
+      const asr = (asesorMap[a.id] ?? []).filter((t) => t.is_active).map((t) => staffName(assessors, t.assessor_id));
+      return [
+        a.application_number, a.profiles?.full_name ?? "-",
+        APPLICATION_TYPE_LABEL[a.type] ?? a.type, a.professions?.name ?? "-", a.facilities?.name ?? "-",
+        `${ops.length}/${teamSize} (${ops.join(", ") || "belum ada"})`,
+        asr.length ? asr.join(", ") : "belum ditugaskan",
+        APPLICATION_STATUS_LABEL[a.status] ?? a.status, fmtDate(a.submitted_at),
+      ];
+    });
+    return {
+      headers: ["No. Pengajuan", "Asesi", "Jenis", "Profesi", "Fasilitas", "Tim Operator", "Asesor Penilai", "Status", "Dikirim"],
+      rows,
+    };
+  }
+  function doExportCsv() {
+    const { headers, rows } = assignmentRows();
+    downloadCsv(exportFilename("penugasan-tim-asesor", "csv"), headers, rows);
+    push(`Export CSV: ${rows.length} baris.`);
+  }
+  function doExportExcel() {
+    const { headers, rows } = assignmentRows();
+    exportExcel(exportFilename("penugasan-tim-asesor", "xls"), "Penugasan", headers, rows);
+    push(`Export Excel: ${rows.length} baris.`);
+  }
+  function doPrint() {
+    const { headers, rows } = assignmentRows();
+    const okp = printTable({ title: "Penugasan Tim Operator & Asesor", subtitle: "KREDENS Kukar", headers, rows, landscape: true });
+    if (!okp) push("Popup diblokir browser — izinkan popup untuk mencetak.", "error");
+  }
+
   if (apps === null) return <Spinner label="Memuat penugasan..." />;
 
   return (
     <div className="space-y-5">
       <PageHeader title={forSuperadmin ? "Penugasan Tim & Asesor (Seluruh Pengajuan)" : "Penugasan Tim & Asesor"}
-        subtitle={`Satu Asesi ditangani tepat ${teamSize} Operator — sistem mencegah penugasan ganda dan mencatat riwayat perubahan`} />
+        subtitle={`Satu Asesi ditangani tepat ${teamSize} Operator — sistem mencegah penugasan ganda dan mencatat riwayat perubahan`}
+        actions={
+          <>
+            <Button variant="outline" onClick={doExportCsv}><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="outline" onClick={doExportExcel}><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+            <Button variant="outline" onClick={doPrint}><Printer className="h-4 w-4" /> Cetak</Button>
+          </>
+        } />
 
       {activeApps.length === 0 ? (
         <EmptyState title="Tidak ada pengajuan aktif"

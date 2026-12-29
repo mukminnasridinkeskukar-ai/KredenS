@@ -25,6 +25,10 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
      Idempotent — aman dijalankan ulang.
    - **Verifikasi**: jalankan `supabase/migrations/006_diagnose_auth.sql` → **Run**
      (read-only; setiap catatan `[D*] MASALAH` menunjuk bagian 005 yang memperbaikinya).
+   - **WAJIB (registrasi mandiri)**: jalankan
+     `supabase/migrations/007_registration_hardening.sql` → **Run**
+     (trigger registrasi tahan data kosong — penyebab 500 "Database error saving new user" —
+     pesan duplikasi NIK/username yang jelas, dan audit log untuk tabel profiles).
    > Pada database yang SUDAH berjalan (produksi): jalankan 003 dan 005 tanpa mengubah
    > data apa pun. Berisi `CREATE OR REPLACE`, `DROP/CREATE POLICY` (semantik sama),
    > `GRANT` standar, dan `ALTER TABLE ADD COLUMN IF NOT EXISTS` saja.

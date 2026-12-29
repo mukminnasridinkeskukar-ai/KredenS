@@ -30,6 +30,17 @@ export default function SuperadminJadwalPage() {
       title="Jadwal"
       subtitle="Jadwal pengajuan, pemeriksaan administrasi, penilaian, kredensialing, dan tahapan lanjutan — audiens publik tampil di landing page"
       table="schedules"
+      importFields={[
+        { csv: "Judul", key: "title", required: true },
+        { csv: "Jenis", key: "type" },
+        { csv: "Audiens", key: "audience" },
+        { csv: "Waktu Mulai", key: "start_time", required: true },
+        { csv: "Waktu Selesai", key: "end_time" },
+        { csv: "Lokasi", key: "location" },
+        { csv: "Status", key: "status" },
+        { csv: "Deskripsi", key: "description" },
+      ]}
+      importSample={{ title: "Pemeriksaan Administrasi Batch 2", type: "pemeriksaan_administrasi", audience: "internal", start_time: "2027-01-20T08:00", end_time: "2027-01-20T12:00", location: "Aula Dinkes Kukar", status: "terjadwal", description: "" }}
       orderBy="start_time"
       searchKeys={["title", "location"]}
       labelFn={(r) => r.title}

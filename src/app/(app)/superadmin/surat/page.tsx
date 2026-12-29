@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ShieldCheck, FileSignature } from "lucide-react";
+import { ShieldCheck, FileSignature, Download, FileSpreadsheet, Printer } from "lucide-react";
 import { PageHeader, Badge, Button, Modal, Field, Input, Select, useToast, Spinner } from "@/components/ui";
 import { DataTable } from "@/components/DataTable";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
 import { APP_SELECT, settingNumber } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
-import { fmtDate } from "@/lib/utils";
+import { fmtDate, downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 
 interface LetterRow {
   id: string;
@@ -130,13 +130,43 @@ export default function SuperadminSuratPage() {
     dicabut: letters?.filter((l) => l.status === "dicabut").length ?? 0,
   }), [letters]);
 
+  function exportRows(): { headers: string[]; rows: string[][] } {
+    const list = letters ?? [];
+    return {
+      headers: ["Nomor Surat", "Tenaga Kesehatan", "No. Pengajuan", "Terbit", "Berlaku", "Status"],
+      rows: list.map((l) => [l.number, l.user, l.number2, fmtDate(l.issued), `${fmtDate(l.effective)} — ${fmtDate(l.expiry)}`, l.status]),
+    };
+  }
+  function doExportCsv() {
+    const { headers, rows: rr } = exportRows();
+    downloadCsv(exportFilename("surat-penugasan", "csv"), headers, rr);
+    push(`Export CSV: ${rr.length} baris.`);
+  }
+  function doExportExcel() {
+    const { headers, rows: rr } = exportRows();
+    exportExcel(exportFilename("surat-penugasan", "xls"), "Surat Penugasan", headers, rr);
+    push(`Export Excel: ${rr.length} baris.`);
+  }
+  function doPrint() {
+    const { headers, rows: rr } = exportRows();
+    const okp = printTable({ title: "Daftar Surat Penugasan Klinis", subtitle: "KREDENS Kukar", headers, rows: rr, landscape: true });
+    if (!okp) push("Popup diblokir browser — izinkan popup untuk mencetak.", "error");
+  }
+
   if (letters === null) return <Spinner label="Memuat surat penugasan..." />;
 
   return (
     <div className="space-y-5">
       <PageHeader title="Surat Penugasan Klinis"
         subtitle={`Penerbitan dan pengelolaan surat penugasan klinis — wajib terbit paling lama ${letterDays} hari kerja setelah kredensial (Permenkes 13/2025 Ps.180 ayat 8)`}
-        actions={approved.length > 0 ? <Button onClick={() => setModal(true)}><FileSignature className="h-4 w-4" /> Terbitkan Surat</Button> : undefined} />
+        actions={
+          <>
+            <Button variant="outline" onClick={doExportCsv}><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="outline" onClick={doExportExcel}><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+            <Button variant="outline" onClick={doPrint}><Printer className="h-4 w-4" /> Cetak</Button>
+            {approved.length > 0 && <Button onClick={() => setModal(true)}><FileSignature className="h-4 w-4" /> Terbitkan Surat</Button>}
+          </>
+        } />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4">

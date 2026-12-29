@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, ArrowUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,7 @@ export interface Column<T> {
 
 export function DataTable<T extends Record<string, any>>({
   columns, rows, searchKeys, pageSize = 10, emptyMessage = "Tidak ada data.", rowKey = "id",
-  toolbar,
+  toolbar, onFilteredChange,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -22,6 +22,8 @@ export function DataTable<T extends Record<string, any>>({
   emptyMessage?: string;
   rowKey?: string;
   toolbar?: React.ReactNode;
+  /** Dipanggil setiap hasil pencarian/sort berubah — dipakai Export/Print. */
+  onFilteredChange?: (rows: T[]) => void;
 }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -51,6 +53,11 @@ export function DataTable<T extends Record<string, any>>({
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const curPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((curPage - 1) * pageSize, curPage * pageSize);
+
+  useEffect(() => {
+    if (onFilteredChange) onFilteredChange(filtered);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered]);
 
   return (
     <div>

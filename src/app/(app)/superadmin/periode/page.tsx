@@ -9,6 +9,16 @@ export default function SuperadminPeriodePage() {
       title="Periode Kredensial"
       subtitle="Periode pengajuan kredensial dan rekredensial yang ditetapkan Dinkes"
       table="credentialing_periods"
+      importKey="code"
+      importFields={[
+        { csv: "Kode", key: "code", required: true },
+        { csv: "Nama Periode", key: "name", required: true },
+        { csv: "Tanggal Mulai", key: "start_date" },
+        { csv: "Tanggal Selesai", key: "end_date" },
+        { csv: "Status", key: "status" },
+        { csv: "Deskripsi", key: "description" },
+      ]}
+      importSample={{ code: "PER-2027-1", name: "Periode Kredensial 2027-1", start_date: "2027-01-01", end_date: "2027-06-30", status: "aktif", description: "Periode reguler" }}
       orderBy="start_date"
       searchKeys={["code", "name"]}
       labelFn={(r) => r.name}

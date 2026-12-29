@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Save, Trash2, Download, FileSpreadsheet, Printer } from "lucide-react";
 import { PageHeader, Card, Badge, Button, Field, Input, Textarea, useToast, Spinner, EmptyState } from "@/components/ui";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
+import { downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 
 interface PicItem { name: string; role: string; phone: string; email: string; unit: string }
 
@@ -44,13 +45,42 @@ export default function SuperadminPicPage() {
     }
   }
 
+  function picRows(): { headers: string[]; rows: string[][] } {
+    return {
+      headers: ["Nama", "Peran", "Telepon", "Email", "Unit/Bidang"],
+      rows: items.map((p) => [p.name || "-", p.role || "-", p.phone || "-", p.email || "-", p.unit || "-"]),
+    };
+  }
+  function doExportCsv() {
+    const { headers, rows } = picRows();
+    downloadCsv(exportFilename("informasi-pic", "csv"), headers, rows);
+    push(`Export CSV: ${rows.length} PIC.`);
+  }
+  function doExportExcel() {
+    const { headers, rows } = picRows();
+    exportExcel(exportFilename("informasi-pic", "xls"), "Informasi PIC", headers, rows);
+    push(`Export Excel: ${rows.length} PIC.`);
+  }
+  function doPrint() {
+    const { headers, rows } = picRows();
+    const okp = printTable({ title: "Informasi PIC / Kontak Pengelola", subtitle: "Ditampilkan publik pada halaman PIC", headers, rows });
+    if (!okp) push("Popup diblokir browser — izinkan popup untuk mencetak.", "error");
+  }
+
   if (loading) return <Spinner label="Memuat informasi PIC..." />;
 
   return (
     <div className="space-y-5">
       <PageHeader title="Informasi PIC / Kontak Pengelola"
         subtitle="Kontak resmi pengelola KREDENS yang ditampilkan publik — dapat diubah sewaktu-waktu"
-        actions={<Button onClick={save} loading={busy}><Save className="h-4 w-4" /> Simpan</Button>} />
+        actions={
+          <>
+            <Button variant="outline" onClick={doExportCsv} title="Unduh daftar PIC sebagai CSV"><Download className="h-4 w-4" /> CSV</Button>
+            <Button variant="outline" onClick={doExportExcel} title="Unduh daftar PIC sebagai Excel"><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+            <Button variant="outline" onClick={doPrint} title="Cetak daftar PIC (A4)"><Printer className="h-4 w-4" /> Cetak</Button>
+            <Button onClick={save} loading={busy}><Save className="h-4 w-4" /> Simpan</Button>
+          </>
+        } />
 
       <div className="space-y-4">
         {items.map((p, i) => (

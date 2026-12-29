@@ -21,6 +21,16 @@ export default function SuperadminInstrumenPage() {
       title="Instrumen Penilaian"
       subtitle={'Komponen instrumen disusun berdasarkan aspek penilaian kredensial/rekredensial Permenkes 13/2025 Pasal 180 ayat (5)-(6). Format komponen (JSON): [{"key":"...","title":"...","items":[{"key":"...","name":"...","max_score":10}]}]'}
       table="assessment_instruments"
+      importKey="code"
+      importFields={[
+        { csv: "Kode", key: "code", required: true },
+        { csv: "Nama Instrumen", key: "name", required: true },
+        { csv: "Kategori", key: "category" },
+        { csv: "Deskripsi", key: "description" },
+        { csv: "Versi", key: "version" },
+        { csv: "Status Aktif", key: "is_active" },
+      ]}
+      importSample={{ code: "INS-PK2", name: "Instrumen Kredensialing Dokter Gigi", category: "umum", description: "Rubrik penilaian dokter gigi", version: "1", is_active: "true" }}
       orderBy="code"
       searchKeys={["code", "name"]}
       labelFn={(r) => r.name}
