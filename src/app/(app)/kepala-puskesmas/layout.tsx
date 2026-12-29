@@ -1,6 +1,6 @@
 "use client";
-import { DashboardShell } from "@/components/layout/DashboardShell";
+import { RoleGuard } from "@/components/layout/RoleGuard";
 
 export default function KepalaPuskesmasLayout({ children }: { children: React.ReactNode }) {
-  return <DashboardShell allowedRoles={["kepala_puskesmas"]}>{children}</DashboardShell>;
+  return <RoleGuard allowed={["kepala_puskesmas"]}>{children}</RoleGuard>;
 }

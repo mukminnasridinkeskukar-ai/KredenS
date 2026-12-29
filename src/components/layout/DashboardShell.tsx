@@ -23,23 +23,25 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   book: Book, user: User,
 };
 
-function Sidebar({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
-  const pathname = usePathname();
+function Sidebar({ role, pathname, onNavigate }: { role: UserRole; pathname: string; onNavigate?: () => void }) {
   const items = SIDEBAR_MENUS[role] ?? [];
   return (
-    <nav className="flex h-full flex-col no-print">
-      <div className="flex items-center gap-2.5 px-4 py-4">
+    <nav className="flex h-full flex-col no-print" aria-label="Menu navigasi">
+      {/* Identitas aplikasi */}
+      <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.svg" alt="Logo" className="h-9 w-9 rounded-lg" />
         <div className="min-w-0">
           <p className="truncate text-sm font-extrabold text-white">KREDENS <span className="text-[#C9A227]">Kukar</span></p>
-          <p className="truncate text-[10px] text-slate-400">{ROLE_LABEL[role]}</p>
+          <p className="mt-0.5 inline-flex rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-teal-200">
+            {ROLE_LABEL[role]}
+          </p>
         </div>
       </div>
-      <div className="mx-4 mb-3 rounded-lg bg-white/5 px-3 py-2 text-[10px] leading-relaxed text-slate-400">
-        Dinas Kesehatan Kab.<br />Kutai Kartanegara
-      </div>
-      <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
+
+      {/* Menu utama (scroll internal bila melebihi tinggi layar) */}
+      <div className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3">
+        <p className="px-2 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-widest text-slate-400/80">Menu Utama</p>
         {items.map((m) => {
           const Icon = ICONS[m.icon] ?? LayoutDashboard;
           const active = m.exact ? pathname === m.href : pathname.startsWith(m.href);
@@ -48,34 +50,55 @@ function Sidebar({ role, onNavigate }: { role: UserRole; onNavigate?: () => void
               key={m.href}
               href={m.href}
               onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition",
-                active ? "bg-teal-600 text-white shadow" : "text-slate-300 hover:bg-white/5 hover:text-white"
+                "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-150",
+                active
+                  ? "bg-teal-600 text-white shadow-[0_2px_8px_rgba(13,148,136,0.35)]"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white"
               )}
             >
+              {active && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#C9A227]" aria-hidden="true" />}
               <Icon className="h-4 w-4 shrink-0" />
               <span className="truncate">{m.label}</span>
-              {active && <ChevronRight className="ml-auto h-3 w-3 opacity-60" />}
+              {active && <ChevronRight className="ml-auto h-3 w-3 shrink-0 opacity-70" />}
             </Link>
           );
         })}
+
         {/* Menu universal */}
+        <p className="px-2 pb-1.5 pt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400/80">Umum</p>
         <Link href="/notifikasi" onClick={onNavigate}
+          aria-current={pathname === "/notifikasi" ? "page" : undefined}
           className={cn(
-            "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition mt-2 border-t border-white/10 pt-3",
-            pathname === "/notifikasi" ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+            "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-150",
+            pathname === "/notifikasi"
+              ? "bg-teal-600 text-white shadow-[0_2px_8px_rgba(13,148,136,0.35)]"
+              : "text-slate-300 hover:bg-white/5 hover:text-white"
           )}>
+          {pathname === "/notifikasi" && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#C9A227]" aria-hidden="true" />}
           <Bell className="h-4 w-4 shrink-0" /> Notifikasi
         </Link>
         {role !== "asesi" && (
           <Link href="/profil" onClick={onNavigate}
+            aria-current={pathname === "/profil" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition",
-              pathname === "/profil" ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+              "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-150",
+              pathname === "/profil"
+                ? "bg-teal-600 text-white shadow-[0_2px_8px_rgba(13,148,136,0.35)]"
+                : "text-slate-300 hover:bg-white/5 hover:text-white"
             )}>
+            {pathname === "/profil" && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#C9A227]" aria-hidden="true" />}
             <User className="h-4 w-4 shrink-0" /> Profil Saya
           </Link>
         )}
+      </div>
+
+      {/* Penanda institusi */}
+      <div className="border-t border-white/10 px-4 py-3">
+        <p className="text-[10px] leading-relaxed text-slate-400">
+          Dinas Kesehatan<br />Kabupaten Kutai Kartanegara
+        </p>
       </div>
     </nav>
   );
@@ -127,7 +150,7 @@ function NotificationBell() {
 
   return (
     <div className="relative no-print" ref={boxRef}>
-      <button onClick={() => setOpen((v) => !v)} className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Notifikasi">
+      <button onClick={() => setOpen((v) => !v)} className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Notifikasi">
         <Bell className="h-5 w-5" />
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
@@ -162,7 +185,12 @@ function NotificationBell() {
   );
 }
 
-export function DashboardShell({ allowedRoles, children }: { allowedRoles?: UserRole[]; children: React.ReactNode }) {
+/**
+ * Shell dashboard — dirender SATU KALI oleh src/app/(app)/layout.tsx.
+ * Pemeriksaan role per-section dilakukan RoleGuard di layout per-role
+ * (bukan di sini) agar tidak menimbulkan shell ganda.
+ */
+export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { ready, envReady, user, role, roleError, refreshProfile, signOut } = useAuth();
   const [drawer, setDrawer] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -175,12 +203,12 @@ export function DashboardShell({ allowedRoles, children }: { allowedRoles?: User
   }, [ready, envReady, user, router]);
 
   if (!ready) {
-    return <div className="flex min-h-screen items-center justify-center bg-[#F6F9FB]"><Spinner label="Memuat..." /></div>;
+    return <div className="flex min-h-dvh items-center justify-center bg-[#F6F9FB]"><Spinner label="Memuat..." /></div>;
   }
 
   if (!envReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F9FB] px-4">
+      <div className="flex min-h-dvh items-center justify-center bg-[#F6F9FB] px-4">
         <div className="max-w-lg rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
           <AlertCircle className="mx-auto h-10 w-10 text-amber-500" />
           <h1 className="mt-3 text-lg font-bold text-amber-800">Backend Belum Terhubung</h1>
@@ -196,15 +224,14 @@ export function DashboardShell({ allowedRoles, children }: { allowedRoles?: User
   }
 
   if (!user) {
-    return <div className="flex min-h-screen items-center justify-center bg-[#F6F9FB]"><Spinner label="Memeriksa sesi..." /></div>;
+    return <div className="flex min-h-dvh items-center justify-center bg-[#F6F9FB]"><Spinner label="Memeriksa sesi..." /></div>;
   }
 
-  // Akun tanpa role aktif (mis. dinonaktifkan / data role belum dibuat):
-  // jangan spinner tanpa akhir — tampilkan penyebab nyata + satu kali coba ulang.
+  // Akun tanpa role aktif: pesan penyebab nyata + satu kali coba ulang (tanpa loop).
   if (!role) {
     const detail = describeAuthError(roleError);
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F9FB] px-4">
+      <div className="flex min-h-dvh items-center justify-center bg-[#F6F9FB] px-4">
         <div className="max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
           <UserX className="mx-auto h-10 w-10 text-amber-500" />
           <h1 className="mt-3 text-lg font-bold text-amber-800">Akun Belum Memiliki Peran</h1>
@@ -239,66 +266,57 @@ export function DashboardShell({ allowedRoles, children }: { allowedRoles?: User
     );
   }
 
-  const denied = allowedRoles && !allowedRoles.includes(role);
-  if (denied) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F9FB] px-4">
-        <div className="max-w-md rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
-          <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
-          <h1 className="mt-3 text-lg font-bold text-rose-800">Akses Ditolak</h1>
-          <p className="mt-2 text-sm text-rose-700">
-            Halaman ini hanya dapat diakses oleh role: {allowedRoles!.map((r) => ROLE_LABEL[r]).join(", ")}.<br />
-            Role Anda: <b>{ROLE_LABEL[role]}</b>.
-          </p>
-          <Link href={ROLE_HOME[role]} className="mt-4 inline-block rounded-lg bg-teal-700 px-5 py-2 text-sm font-bold text-white">
-            Kembali ke Dashboard Saya
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const currentTitle = [...(SIDEBAR_MENUS[role] ?? [])].find(
+  // Judul + breadcrumb dari menu aktif (satu header bersama untuk semua halaman)
+  const universalTitle =
+    pathname === "/notifikasi" ? "Notifikasi" :
+    pathname === "/profil" ? "Profil Saya" : null;
+  const currentTitle = universalTitle ?? [...(SIDEBAR_MENUS[role] ?? [])].find(
     (m) => (m.exact ? pathname === m.href : pathname.startsWith(m.href))
   )?.label ?? "Dashboard";
 
   return (
-    <div className="flex min-h-screen bg-[#F6F9FB]">
-      {/* Sidebar desktop */}
+    <div className="flex min-h-dvh bg-[#F6F9FB]">
+      {/* Sidebar desktop — fixed, w-64 (256px), konten digeser lg:pl-64 */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 bg-[#0B3B5C] lg:block no-print">
-        <Sidebar role={role} />
+        <Sidebar role={role} pathname={pathname} />
       </aside>
 
-      {/* Drawer mobile */}
+      {/* Drawer mobile/tablet (<1024px) */}
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden no-print">
           <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-[#0B3B5C] shadow-2xl">
-            <button onClick={() => setDrawer(false)} className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-white/10" aria-label="Tutup menu">
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-[#0B3B5C] shadow-2xl">
+            <button onClick={() => setDrawer(false)} className="absolute right-3 top-4 z-10 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Tutup menu">
               <X className="h-5 w-5" />
             </button>
-            <Sidebar role={role} onNavigate={() => setDrawer(false)} />
+            <Sidebar role={role} pathname={pathname} onNavigate={() => setDrawer(false)} />
           </aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <OfflineIndicator />
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur no-print">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
+
+        {/* ===== HEADER TUNGGAL ===== */}
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur no-print">
+          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button onClick={() => setDrawer(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Buka menu">
                 <Menu className="h-5 w-5" />
               </button>
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#0F2E4C] sm:text-base">{currentTitle}</p>
-                <p className="text-[10px] text-slate-400 sm:text-xs">{ROLE_LABEL[role]} • KREDENS Kukar</p>
+                <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-[11px] font-medium text-slate-400 sm:flex">
+                  <Link href={ROLE_HOME[role]} className="hover:text-teal-700">{ROLE_LABEL[role]}</Link>
+                  <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                  <span className="truncate text-slate-500">{currentTitle}</span>
+                </nav>
+                <h1 className="truncate text-sm font-bold text-[#0F2E4C] sm:text-base">{currentTitle}</h1>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <NotificationBell />
               <Link href={role === "asesi" ? "/asesi/profil" : "/profil"}
-                className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex">
+                className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:flex">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-[10px] font-bold text-white">
                   {(user.email?.split("@")[0] ?? "A").slice(0, 2).toUpperCase()}
                 </span>
@@ -311,8 +329,13 @@ export function DashboardShell({ allowedRoles, children }: { allowedRoles?: User
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
-        <footer className="border-t border-slate-200 px-4 py-3 text-center text-[11px] text-slate-400 no-print">
+
+        {/* ===== KONTEN UTAMA — full width mengikuti area tersedia ===== */}
+        <main className="w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {children}
+        </main>
+
+        <footer className="border-t border-slate-200 px-4 py-3 text-center text-[11px] text-slate-400 no-print sm:px-6 lg:px-8">
           KREDENS Kukar — Kredensial Tenaga Medis dan Tenaga Kesehatan Kabupaten Kutai Kartanegara
         </footer>
       </div>

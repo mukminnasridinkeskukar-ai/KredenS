@@ -1,6 +1,6 @@
 "use client";
-import { DashboardShell } from "@/components/layout/DashboardShell";
+import { RoleGuard } from "@/components/layout/RoleGuard";
 
 export default function OperatorLayout({ children }: { children: React.ReactNode }) {
-  return <DashboardShell allowedRoles={["operator"]}>{children}</DashboardShell>;
+  return <RoleGuard allowed={["operator"]}>{children}</RoleGuard>;
 }

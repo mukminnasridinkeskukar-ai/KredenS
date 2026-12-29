@@ -41,7 +41,7 @@ export default function SuperadminSuratPage() {
     ]);
     setValidityYears(vy);
     setLetterDays(ld);
-    const [{ data: l }, appData] = await Promise.all([
+    const [{ data: l }, { data: appRows }] = await Promise.all([
       sb.from("appointment_letters").select(`
         *, profiles:profiles!appointment_letters_user_id_fkey(id, full_name)
       `).order("created_at", { ascending: false }).limit(500),
@@ -65,7 +65,7 @@ export default function SuperadminSuratPage() {
       expiry: r.expiry_date ?? "",
       status: r.status,
     })));
-    setApproved((appData as unknown as CredentialingApplication[]) ?? []);
+    setApproved((appRows as unknown as CredentialingApplication[]) ?? []);
   }, []);
 
   useEffect(() => { load(); }, [load]);

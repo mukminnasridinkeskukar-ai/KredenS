@@ -1,6 +1,6 @@
 "use client";
-import { DashboardShell } from "@/components/layout/DashboardShell";
+import { RoleGuard } from "@/components/layout/RoleGuard";
 
 export default function SuperadminLayout({ children }: { children: React.ReactNode }) {
-  return <DashboardShell allowedRoles={["superadmin"]}>{children}</DashboardShell>;
+  return <RoleGuard allowed={["superadmin"]}>{children}</RoleGuard>;
 }

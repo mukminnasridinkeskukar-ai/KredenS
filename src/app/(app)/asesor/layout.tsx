@@ -1,6 +1,6 @@
 "use client";
-import { DashboardShell } from "@/components/layout/DashboardShell";
+import { RoleGuard } from "@/components/layout/RoleGuard";
 
 export default function AsesorLayout({ children }: { children: React.ReactNode }) {
-  return <DashboardShell allowedRoles={["asesor"]}>{children}</DashboardShell>;
+  return <RoleGuard allowed={["asesor"]}>{children}</RoleGuard>;
 }
