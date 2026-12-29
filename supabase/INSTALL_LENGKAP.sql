@@ -12,7 +12,9 @@
 --
 -- Untuk: PROYEK SUPABASE BARU / KOSONG.
 -- Isi   : Skema penuh (31 tabel) + RLS + trigger + bucket storage + seed data
---         + PENGAMANAN HASIL AUDIT (migration 003 sudah terintegrasi di bawah).
+--         + PENGAMANAN HASIL AUDIT (migration 003 sudah terintegrasi di bawah)
+--         + MIGRATION 004a/004b (22 profesi ber-STR/SIP, 32 Puskesmas Kukar, jenis
+--           fasilitas non-Puskesmas, trigger registrasi STR+SIP, NIK unik).
 --
 -- Cara pakai:
 --   1) Supabase Dashboard → SQL Editor → New query
@@ -76,7 +78,7 @@ exception when duplicate_object then null; end $$;
 do $$ begin create type public.gender_enum as enum ('L','P');
 exception when duplicate_object then null; end $$;
 
-do $$ begin create type public.facility_type_enum as enum ('puskesmas','rumah_sakit','klinik','lainnya');
+do $$ begin create type public.facility_type_enum as enum ('puskesmas','rumah_sakit','klinik','apotek','praktik_mandiri','balai_kesehatan','dinas_kesehatan','lainnya');
 exception when duplicate_object then null; end $$;
 
 do $$ begin create type public.schedule_type_enum as enum ('pengajuan','pemeriksaan_administrasi','penilaian','kredensialing','lainnya');
@@ -734,43 +736,80 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_username text;
-  v_role public.user_role_enum;
   v_full_name text;
+  v_facility uuid;
+  v_profession uuid;
+  v_nik text;
+  v_license text;
 begin
   v_username := lower(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)));
-  v_role := coalesce((new.raw_user_meta_data->>'role')::public.user_role_enum, 'asesi');
-  v_full_name := coalesce(new.raw_user_meta_data->>'full_name', v_username);
+  v_full_name := coalesce(nullif(new.raw_user_meta_data->>'full_name', ''), v_username);
+  v_nik      := nullif(new.raw_user_meta_data->>'nik', '');
+
+  if not (v_username ~ '^[a-z0-9._-]{3,30}$') then
+    raise exception 'Username tidak sah (3-30 karakter: huruf kecil, angka, . _ -).';
+  end if;
+  if v_nik is not null and exists (select 1 from public.profiles where nik = v_nik) then
+    raise exception 'NIK sudah terdaftar. Hubungi pengelola bila ini keliru.';
+  end if;
+
+  -- Validasi FK dilakukan lebih awal agar pesan jelas (GoTrue menyembunyikan detail)
+  v_facility   := (new.raw_user_meta_data->>'facility_id')::uuid;
+  v_profession := (new.raw_user_meta_data->>'profession_id')::uuid;
 
   insert into public.profiles (id, username, full_name, nik, place_of_birth, date_of_birth, gender,
-    address, phone, email, profession_id, facility_id, employment_status)
+    address, phone, email, profession_id, facility_id, employment_status, education_level)
   values (
-    new.id, v_username, v_full_name,
-    new.raw_user_meta_data->>'nik',
+    new.id, v_username, v_full_name, v_nik,
     new.raw_user_meta_data->>'place_of_birth',
     (new.raw_user_meta_data->>'date_of_birth')::date,
     (new.raw_user_meta_data->>'gender')::public.gender_enum,
     new.raw_user_meta_data->>'address',
     new.raw_user_meta_data->>'phone',
     new.raw_user_meta_data->>'contact_email',
-    (new.raw_user_meta_data->>'profession_id')::uuid,
-    (new.raw_user_meta_data->>'facility_id')::uuid,
-    new.raw_user_meta_data->>'employment_status'
+    v_profession, v_facility,
+    new.raw_user_meta_data->>'employment_status',
+    new.raw_user_meta_data->>'education_level'
   );
 
-  insert into public.user_roles (user_id, role, is_active) values (new.id, v_role, true);
+  -- Keamanan: pendaftaran mandiri SELALU ber-role asesi.
+  insert into public.user_roles (user_id, role, is_active) values (new.id, 'asesi', true);
 
-  -- STR awal dari metadata registrasi
+  -- STR (berlaku seumur hidup bagi WNI — Permenkes 13/2025 Ps.138) & SIP (5 tahun)
   if nullif(new.raw_user_meta_data->>'str_number','') is not null then
-    insert into public.professional_licenses (user_id, license_type, license_number, expiry_date, issuing_authority)
-    values (new.id, 'str', new.raw_user_meta_data->>'str_number',
-            (new.raw_user_meta_data->>'str_expiry_date')::date, 'Konsil Tenaga Medis / Konsil Tenaga Kesehatan');
+    insert into public.professional_licenses
+      (user_id, license_type, license_number, profession_id, issue_date, expiry_date, issuing_authority)
+    values (new.id, 'str', trim(new.raw_user_meta_data->>'str_number'), v_profession,
+            (new.raw_user_meta_data->>'str_issue_date')::date,
+            (new.raw_user_meta_data->>'str_expiry_date')::date,
+            'Konsil Tenaga Medis / Konsil Tenaga Kesehatan Indonesia');
+  end if;
+
+  if nullif(new.raw_user_meta_data->>'sip_number','') is not null then
+    v_license := upper(trim(new.raw_user_meta_data->>'sip_number'));
+    insert into public.professional_licenses
+      (user_id, license_type, license_number, profession_id, issue_date, expiry_date, issuing_authority)
+    values (new.id, 'sip', v_license,
+            v_profession,
+            (new.raw_user_meta_data->>'sip_issue_date')::date,
+            (new.raw_user_meta_data->>'sip_expiry_date')::date,
+            coalesce(nullif(new.raw_user_meta_data->>'sip_issuer',''), 'Dinas Kesehatan Kabupaten Kutai Kartanegara'));
   end if;
 
   perform public.notify(new.id, 'registrasi', 'Registrasi Berhasil',
     'Selamat datang di KREDENS Kukar. Lengkapi profil dan unggah dokumen persyaratan untuk mengajukan kredensial.', '/asesi/profil');
+
+  -- Tenaga kesehatan di unit (profil keanggotaan fasilitas; role_in_facility='tenaga')
+  if v_facility is not null then
+    insert into public.facility_users (facility_id, user_id, role_in_facility, is_primary)
+    values (v_facility, new.id, 'tenaga', true)
+    on conflict (facility_id, user_id) do update set is_primary = true;
+  end if;
+
   return new;
-exception when unique_violation then
-  raise exception 'Username sudah digunakan. Silakan pilih username lain.';
+exception
+  when unique_violation then
+    raise exception 'Username sudah digunakan. Silakan pilih username lain.';
 end $$;
 
 drop trigger if exists on_auth_user_created on auth.users;
@@ -1792,46 +1831,95 @@ create policy "letters read" on storage.objects for select to authenticated usin
 
 -- 7.1 Profesi (UU 17/2023: tenaga medis & tenaga kesehatan)
 insert into public.professions (code, name, category) values
-  ('DR',   'Dokter Umum',                          'tenaga_medis'),
-  ('DGM',  'Dokter Gigi',                          'tenaga_medis'),
-  ('SLT',  'Suster / Tenaga Keperawatan (Perawat)','tenaga_kesehatan'),
-  ('BDN',  'Bidan',                                'tenaga_kesehatan'),
-  ('GZI',  'Ahli Gizi / Nutrisi Klinis',           'tenaga_kesehatan'),
-  ('FRM',  'Ahli Farmasi / Tenaga Kefarmasian',    'tenaga_kesehatan'),
-  ('GKM',  'Ahli Kesehatan Lingkungan',            'tenaga_kesehatan'),
-  ('TLM',  'Ahli Teknologi Laboratorium Medik',    'tenaga_kesehatan'),
-  ('RAD',  'Ahli Teknologi Radiologi (Radiografer)','tenaga_kesehatan'),
-  ('FTS',  'Fisioterapis',                         'tenaga_kesehatan'),
-  ('TWI',  'Terapis Wicara',                       'tenaga_kesehatan'),
-  ('OKT',  'Okupasi Terapis',                      'tenaga_kesehatan'),
-  ('RFO',  'Refraksionis Optisi',                  'tenaga_kesehatan'),
-  ('PGM',  'Perekam Medis dan Informasi Kesehatan','tenaga_kesehatan')
-on conflict (code) do nothing;
+  -- Tenaga Medis (UU 17/2023 Pasal 177)
+  ('DR',    'Dokter',                                   'tenaga_medis'),
+  ('DGM',   'Dokter Gigi',                              'tenaga_medis'),
+  ('DRSP',  'Dokter Spesialis',                         'tenaga_medis'),
+  ('DGMSP', 'Dokter Gigi Spesialis',                    'tenaga_medis'),
+  ('APT',   'Apoteker',                                 'tenaga_medis'),
+  -- Tenaga Kesehatan (UU 17/2023 Pasal 198; profesi ber-STR/SIP)
+  ('SLT',   'Perawat',                                  'tenaga_kesehatan'),
+  ('BDN',   'Bidan',                                    'tenaga_kesehatan'),
+  ('GZI',   'Ahli Gizi',                                'tenaga_kesehatan'),
+  ('TLM',   'Ahli Teknologi Laboratorium Medik',         'tenaga_kesehatan'),
+  ('RAD',   'Ahli Teknologi Radiologi',                 'tenaga_kesehatan'),
+  ('GKM',   'Tenaga Kesehatan Masyarakat Segi Kesehatan Lingkungan', 'tenaga_kesehatan'),
+  ('TKKSK', 'Tenaga Kesehatan Masyarakat Segi Kesehatan Kerja',      'tenaga_kesehatan'),
+  ('TKKPK', 'Tenaga Kesehatan Masyarakat Segi Penyuluhan Kesehatan', 'tenaga_kesehatan'),
+  ('TKKPB', 'Tenaga Kesehatan Masyarakat Segi Kesehatan Perilaku',   'tenaga_kesehatan'),
+  ('FTS',   'Fisioterapis',                             'tenaga_kesehatan'),
+  ('OKT',   'Okupasi Terapis',                          'tenaga_kesehatan'),
+  ('TWI',   'Terapis Wicara',                           'tenaga_kesehatan'),
+  ('RFO',   'Refraksionis Optisi',                      'tenaga_kesehatan'),
+  ('PGM',   'Perekam Medis dan Informasi Kesehatan',    'tenaga_kesehatan'),
+  ('FRM',   'Tenaga Teknis Kefarmasian',                'tenaga_kesehatan')
+on conflict (code) do update
+  set name = excluded.name,
+      category = excluded.category,
+      is_active = true;
 
--- 7.2 Fasilitas awal (32 Puskesmas di 20 kecamatan Kukar — nama resmi
+-- 7.2 Fasilitas awal (32 Puskesmas di 20 kecamatan Kukar — nama sesuai menu
+--     Puskesmas dinkes.kukarkab.go.id; 5 baris [?] kecamatan masih inferensi;
 --     disesuaikan melalui menu Fasilitas / import CSV oleh Superadmin)
-insert into public.facilities (code, name, type, sub_district, notes) values
-  ('PKM-SJA','Puskesmas Samboja','puskesmas','Samboja','Seed awal - sesuaikan nama resmi'),
-  ('PKM-SJB','Puskesmas Samboja Barat','puskesmas','Samboja Barat','Seed awal - sesuaikan nama resmi'),
-  ('PKM-MJW','Puskesmas Muara Jawa','puskesmas','Muara Jawa','Seed awal - sesuaikan nama resmi'),
-  ('PKM-SSG','Puskesmas Sanga-Sanga','puskesmas','Sanga-Sanga','Seed awal - sesuaikan nama resmi'),
-  ('PKM-LJN','Puskesmas Loa Janan','puskesmas','Loa Janan','Seed awal - sesuaikan nama resmi'),
-  ('PKM-LKL','Puskesmas Loa Kulu','puskesmas','Loa Kulu','Seed awal - sesuaikan nama resmi'),
-  ('PKM-MMT','Puskesmas Muara Muntai','puskesmas','Muara Muntai','Seed awal - sesuaikan nama resmi'),
-  ('PKM-MWS','Puskesmas Muara Wis','puskesmas','Muara Wis','Seed awal - sesuaikan nama resmi'),
-  ('PKM-KBG','Puskesmas Kota Bangun','puskesmas','Kota Bangun','Seed awal - sesuaikan nama resmi'),
-  ('PKM-KBD','Puskesmas Kota Bangun Darat','puskesmas','Kota Bangun Darat','Seed awal - sesuaikan nama resmi'),
-  ('PKM-TGR','Puskesmas Tenggarong','puskesmas','Tenggarong','Seed awal - sesuaikan nama resmi'),
-  ('PKM-SBL','Puskesmas Sebulu','puskesmas','Sebulu','Seed awal - sesuaikan nama resmi'),
-  ('PKM-TSB','Puskesmas Tenggarong Seberang','puskesmas','Tenggarong Seberang','Seed awal - sesuaikan nama resmi'),
-  ('PKM-ANG','Puskesmas Anggana','puskesmas','Anggana','Seed awal - sesuaikan nama resmi'),
-  ('PKM-MBD','Puskesmas Muara Badak','puskesmas','Muara Badak','Seed awal - sesuaikan nama resmi'),
-  ('PKM-MKY','Puskesmas Marangkayu','puskesmas','Marangkayu','Seed awal - sesuaikan nama resmi'),
-  ('PKM-MKM','Puskesmas Muara Kaman','puskesmas','Muara Kaman','Seed awal - sesuaikan nama resmi'),
-  ('PKM-KNH','Puskesmas Kenohan','puskesmas','Kenohan','Seed awal - sesuaikan nama resmi'),
-  ('PKM-KJG','Puskesmas Kembang Janggut','puskesmas','Kembang Janggut','Seed awal - sesuaikan nama resmi'),
-  ('PKM-TBG','Puskesmas Tabang','puskesmas','Tabang','Seed awal - sesuaikan nama resmi')
-on conflict (code) do nothing;
+insert into public.facilities (code, name, type, sub_district, address, notes) values
+  -- Wilayah Pantai
+  ('PKM-SJA','Puskesmas Samboja',       'puskesmas','Samboja',        null, 'Wilayah Pantai'),
+  ('PKM-SMK','Puskesmas Sungai Merdeka', 'puskesmas','Samboja',        null, 'Wilayah Pantai [? kecamatan: Samboja/Samboja Barat]'),
+  ('PKM-SJB','Puskesmas Handil Baru',    'puskesmas','Samboja Barat',  null, 'Wilayah Pantai [? kecamatan: Samboja Barat/Samboja]'),
+  ('PKM-MJW','Puskesmas Muara Jawa',     'puskesmas','Muara Jawa',     null, 'Wilayah Pantai'),
+  ('PKM-SSG','Puskesmas Sanga-sanga',    'puskesmas','Sanga-Sanga',    null, 'Wilayah Pantai'),
+  ('PKM-MBD','Puskesmas Muara Badak',    'puskesmas','Muara Badak',    null, 'Wilayah Pantai'),
+  ('PKM-BRB','Puskesmas Badak Baru',     'puskesmas','Muara Badak',    null, 'Wilayah Pantai'),
+  ('PKM-ANG','Puskesmas Sungai Meriam',  'puskesmas','Anggana',        null, 'Wilayah Pantai'),
+  ('PKM-MKY','Puskesmas Marangkayu',     'puskesmas','Marangkayu',     null, 'Wilayah Pantai'),
+  ('PKM-PRG','Puskesmas Perangat',       'puskesmas','Marangkayu',     null, 'Wilayah Pantai'),
+  -- Wilayah Tengah
+  ('PKM-TGR','Puskesmas Mangkurawang',   'puskesmas','Tenggarong',     null, 'Wilayah Tengah'),
+  ('PKM-RPM','Puskesmas Rapak Mahang',   'puskesmas','Tenggarong',     null, 'Wilayah Tengah'),
+  ('PKM-LIH','Puskesmas Loa Ipuh',       'puskesmas','Tenggarong',     null, 'Wilayah Tengah'),
+  ('PKM-TSB','Puskesmas Separi III',     'puskesmas','Tenggarong Seberang', null, 'Wilayah Tengah'),
+  ('PKM-TDM','Puskesmas Teluk Dalam',    'puskesmas','Tenggarong Seberang', null, 'Wilayah Tengah'),
+  ('PKM-SBL','Puskesmas Sebulu I',       'puskesmas','Sebulu',         null, 'Wilayah Tengah'),
+  ('PKM-SBL2','Puskesmas Sebulu II',     'puskesmas','Sebulu',         null, 'Wilayah Tengah'),
+  ('PKM-LKL','Puskesmas Loa Kulu',       'puskesmas','Loa Kulu',       null, 'Wilayah Tengah'),
+  ('PKM-LJN','Puskesmas Loa Janan',      'puskesmas','Loa Janan',     null, 'Wilayah Tengah'),
+  ('PKM-LDR','Puskesmas Loa Duri',       'puskesmas','Loa Janan',     null, 'Wilayah Tengah'),
+  ('PKM-BTU','Puskesmas Batuah',         'puskesmas','Loa Janan',     null, 'Wilayah Tengah'),
+  ('PKM-JGJ','Puskesmas Jonggon Jaya',   'puskesmas','Loa Janan Ilir', null, 'Wilayah Tengah [? kecamatan: Loa Janan Ilir/Loa Janan]'),
+  -- Wilayah Hulu
+  ('PKM-KBG','Puskesmas Kota Bangun',    'puskesmas','Kota Bangun',    null, 'Wilayah Hulu'),
+  ('PKM-KBD','Puskesmas Rimba Ayu',      'puskesmas','Kota Bangun Darat', null, 'Wilayah Hulu [? kecamatan: Kota Bangun Darat/Loa Kulu]'),
+  ('PKM-MMT','Puskesmas Muara Muntai',   'puskesmas','Muara Muntai',   null, 'Wilayah Hulu'),
+  ('PKM-MWS','Puskesmas Muara Wis',      'puskesmas','Muara Wis',      null, 'Wilayah Hulu'),
+  ('PKM-BJD','Puskesmas Bunga Jadi',     'puskesmas','Loa Janan Ilir', null, 'Wilayah Hulu [? kecamatan: Loa Janan Ilir/Loa Janan]'),
+  ('PKM-MKM','Puskesmas Muara Kaman',    'puskesmas','Muara Kaman',    null, 'Wilayah Hulu'),
+  ('PKM-KNH','Puskesmas Kahala',         'puskesmas','Kenohan',       null, 'Wilayah Hulu'),
+  ('PKM-KJG','Puskesmas Kembang Janggut','puskesmas','Kembang Janggut', null, 'Wilayah Hulu'),
+  ('PKM-TBG','Puskesmas Tabang',         'puskesmas','Tabang',        null, 'Wilayah Hulu'),
+  ('PKM-RTB','Puskesmas Ritan Baru',     'puskesmas','Tabang',        null, 'Wilayah Hulu')
+on conflict (code) do update
+  set name        = excluded.name,
+      type        = excluded.type,
+      sub_district = excluded.sub_district,
+      notes       = case when facilities.notes is null or facilities.notes like 'Seed awal%'
+                         then excluded.notes else facilities.notes end,
+      is_active   = true;
+
+-- 7.2b Fasilitas non-Puskesmas (pilihan umum formulir registrasi)
+insert into public.facilities (code, name, type, sub_district, address, notes) values
+  ('DINKES',  'Dinas Kesehatan Kabupaten Kutai Kartanegara', 'dinas_kesehatan', 'Tenggarong',
+     'Jl. Cut Nyak Dien No.33 Kel. Melayu, Kec. Tenggarong, Kab. Kutai Kartanegara, Kalimantan Timur 75513',
+     'Untuk Operator Dinkes / Asesor / Superadmin'),
+  ('KLN-UMM', 'Klinik (unit belum terdaftar — pilih sementara)', 'klinik', null, null,
+     'Pilihan umum; Superadmin dapat menambahkan klinik tertentu via menu Fasilitas'),
+  ('APK-UMM', 'Apotek (unit belum terdaftar — pilih sementara)', 'apotek', null, null,
+     'Pilihan umum; Superadmin dapat menambahkan apotek tertentu via menu Fasilitas'),
+  ('PRM-UMM', 'Tempat Praktik Mandiri (izin SIP mandiri)', 'praktik_mandiri', null, null,
+     'Praktik mandiri sesuai STR & SIP — tidak di lingkungan fasilitas (PP 28/2024 Ps.743 ayat 5)'),
+  ('BLK-UMM', 'Balai Kesehatan / Platkes', 'balai_kesehatan', null, null,
+     'Pilihan umum; Superadmin dapat menambahkan unit tertentu via menu Fasilitas')
+on conflict (code) do update
+  set name = excluded.name, type = excluded.type, is_active = true;
 
 -- 7.3 Periode kredensial contoh
 insert into public.credentialing_periods (code, name, start_date, end_date, status, description) values
@@ -1963,45 +2051,111 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_username text;
   v_full_name text;
+  v_facility uuid;
+  v_profession uuid;
+  v_nik text;
+  v_license text;
 begin
   v_username := lower(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)));
-  v_full_name := coalesce(new.raw_user_meta_data->>'full_name', v_username);
+  v_full_name := coalesce(nullif(new.raw_user_meta_data->>'full_name', ''), v_username);
+  v_nik      := nullif(new.raw_user_meta_data->>'nik', '');
+
+  if not (v_username ~ '^[a-z0-9._-]{3,30}$') then
+    raise exception 'Username tidak sah (3-30 karakter: huruf kecil, angka, . _ -).';
+  end if;
+  if v_nik is not null and exists (select 1 from public.profiles where nik = v_nik) then
+    raise exception 'NIK sudah terdaftar. Hubungi pengelola bila ini keliru.';
+  end if;
+
+  -- Validasi FK dilakukan lebih awal agar pesan jelas (GoTrue menyembunyikan detail)
+  v_facility   := (new.raw_user_meta_data->>'facility_id')::uuid;
+  v_profession := (new.raw_user_meta_data->>'profession_id')::uuid;
 
   insert into public.profiles (id, username, full_name, nik, place_of_birth, date_of_birth, gender,
-    address, phone, email, profession_id, facility_id, employment_status)
+    address, phone, email, profession_id, facility_id, employment_status, education_level)
   values (
-    new.id, v_username, v_full_name,
-    new.raw_user_meta_data->>'nik',
+    new.id, v_username, v_full_name, v_nik,
     new.raw_user_meta_data->>'place_of_birth',
     (new.raw_user_meta_data->>'date_of_birth')::date,
     (new.raw_user_meta_data->>'gender')::public.gender_enum,
     new.raw_user_meta_data->>'address',
     new.raw_user_meta_data->>'phone',
     new.raw_user_meta_data->>'contact_email',
-    (new.raw_user_meta_data->>'profession_id')::uuid,
-    (new.raw_user_meta_data->>'facility_id')::uuid,
-    new.raw_user_meta_data->>'employment_status'
+    v_profession, v_facility,
+    new.raw_user_meta_data->>'employment_status',
+    new.raw_user_meta_data->>'education_level'
   );
 
   -- Keamanan: pendaftaran mandiri SELALU ber-role asesi.
-  -- Role lain (operator, kepala_puskesmas, asesor, superadmin) hanya dapat
-  -- ditetapkan oleh Superadmin melalui Edge Function admin-user-actions
-  -- (service_role) atau langsung di SQL Editor.
   insert into public.user_roles (user_id, role, is_active) values (new.id, 'asesi', true);
 
-  -- STR awal dari metadata registrasi
+  -- STR (berlaku seumur hidup bagi WNI — Permenkes 13/2025 Ps.138) & SIP (5 tahun)
   if nullif(new.raw_user_meta_data->>'str_number','') is not null then
-    insert into public.professional_licenses (user_id, license_type, license_number, expiry_date, issuing_authority)
-    values (new.id, 'str', new.raw_user_meta_data->>'str_number',
-            (new.raw_user_meta_data->>'str_expiry_date')::date, 'Konsil Tenaga Medis / Konsil Tenaga Kesehatan');
+    insert into public.professional_licenses
+      (user_id, license_type, license_number, profession_id, issue_date, expiry_date, issuing_authority)
+    values (new.id, 'str', trim(new.raw_user_meta_data->>'str_number'), v_profession,
+            (new.raw_user_meta_data->>'str_issue_date')::date,
+            (new.raw_user_meta_data->>'str_expiry_date')::date,
+            'Konsil Tenaga Medis / Konsil Tenaga Kesehatan Indonesia');
+  end if;
+
+  if nullif(new.raw_user_meta_data->>'sip_number','') is not null then
+    v_license := upper(trim(new.raw_user_meta_data->>'sip_number'));
+    insert into public.professional_licenses
+      (user_id, license_type, license_number, profession_id, issue_date, expiry_date, issuing_authority)
+    values (new.id, 'sip', v_license,
+            v_profession,
+            (new.raw_user_meta_data->>'sip_issue_date')::date,
+            (new.raw_user_meta_data->>'sip_expiry_date')::date,
+            coalesce(nullif(new.raw_user_meta_data->>'sip_issuer',''), 'Dinas Kesehatan Kabupaten Kutai Kartanegara'));
   end if;
 
   perform public.notify(new.id, 'registrasi', 'Registrasi Berhasil',
     'Selamat datang di KREDENS Kukar. Lengkapi profil dan unggah dokumen persyaratan untuk mengajukan kredensial.', '/asesi/profil');
+
+  -- Tenaga kesehatan di unit (profil keanggotaan fasilitas; role_in_facility='tenaga')
+  if v_facility is not null then
+    insert into public.facility_users (facility_id, user_id, role_in_facility, is_primary)
+    values (v_facility, new.id, 'tenaga', true)
+    on conflict (facility_id, user_id) do update set is_primary = true;
+  end if;
+
   return new;
-exception when unique_violation then
-  raise exception 'Username sudah digunakan. Silakan pilih username lain.';
+exception
+  when unique_violation then
+    raise exception 'Username sudah digunakan. Silakan pilih username lain.';
 end $$;
+
+-- [R4] NIK unik + pemeriksaan ketersediaan username/NIK sebelum signUp (migration 004a)
+do $$
+begin
+  if exists (select 1 from public.profiles where nik is not null group by nik having count(*) > 1) then
+    raise notice 'NIK ganda ditemukan pada data lama — index unik NIK dilewati. Lihat: select nik, count(*) from public.profiles where nik is not null group by nik having count(*) > 1;';
+  else
+    create unique index if not exists uq_profiles_nik on public.profiles(nik) where nik is not null;
+  end if;
+end $$;
+
+create or replace function public.check_registration_available(p_username text, p_nik text default null)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_un text := lower(trim(coalesce(p_username, '')));
+begin
+  -- Kembalikan pesan kesalahan (text), atau null bila tersedia. Hanya SELECT
+  -- terbatas pada username/NIK; tidak menyimpan data apa pun.
+  if v_un !~ '^[a-z0-9._-]{3,30}$' then
+    return 'Username harus 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.';
+  end if;
+  if exists (select 1 from public.profiles where username = v_un) then
+    return 'Username sudah digunakan. Silakan pilih username lain.';
+  end if;
+  if coalesce(p_nik, '') <> '' and exists (select 1 from public.profiles where nik = p_nik) then
+    return 'NIK sudah terdaftar. Hubungi pengelola bila ini keliru.';
+  end if;
+  return null;
+end $$;
+
+revoke execute on function public.check_registration_available(text, text) from public;
+grant execute on function public.check_registration_available(text, text) to anon, authenticated;
 
 -- ============================================================================
 -- [S2] Nomor keputusan deterministik via sequence

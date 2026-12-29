@@ -44,6 +44,9 @@ kredens-kukar/
 │   ├── migrations/001_init_kredens_kukar.sql   # Skema + RLS + trigger + seed
 │   ├── migrations/002_demo_data_optional.sql   # Data demo (opsional)
 │   ├── migrations/003_security_hardening.sql   # WAJIB — penguatan keamanan hasil audit
+│   ├── migrations/004a_register_profesi_puskesmas.sql  # 22 profesi ber-SIP + 32 Puskesmas + trigger registrasi
+│   ├── migrations/004b_fasilitas_non_puskesmas.sql      # klinik/apotek/praktik mandiri/balai kesehatan
+│   ├── buat_superadmin.sql  # Buat Superadmin langsung via SQL Editor
 │   └── functions/admin-user-actions/           # Edge Function (create/reset/ban/delete)
 ├── docs/                        # Dokumentasi lengkap
 └── PANDUAN_DEPLOYMENT.md        # Deployment GitHub + Cloudflare Pages + Supabase
@@ -67,6 +70,9 @@ ke SQL Editor (skema + RLS + trigger + storage + seed + penguatan keamanan dalam
   deterministik ke email autentikasi internal `username@users.kredenskukar.id`.
 - Password tidak pernah disimpan plaintext; Superadmin hanya dapat menerbitkan
   **password sementara** melalui Edge Function.
+- Akun Superadmin pertama dibuat langsung via SQL: `supabase/buat_superadmin.sql` (SQL Editor).
+- Formulir registrasi: profesi ber-STR/SIP (Tenaga Medis/Tenaga Kesehatan), Puskesmas (32 di Kukar)
+  atau fasilitas lain (RS, klinik, apotek, praktik mandiri, balai kesehatan, Dinkes), NIK unik, STR + SIP.
 - 5 role: `superadmin`, `operator`, `kepala_puskesmas`, `asesor`, `asesi` — masing-masing
   memiliki sidebar, dashboard, dan hak akses (RLS) berbeda.
 

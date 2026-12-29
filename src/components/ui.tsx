@@ -45,7 +45,7 @@ export function Button({
 
 /* ---------------- Inputs ---------------- */
 export function Field({ label, children, hint, required }: {
-  label: string; children: React.ReactNode; hint?: string; required?: boolean;
+  label: string; children?: React.ReactNode; hint?: string; required?: boolean;
 }) {
   return (
     <label className="block">

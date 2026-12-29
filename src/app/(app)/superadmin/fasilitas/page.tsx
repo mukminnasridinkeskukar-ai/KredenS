@@ -1,13 +1,14 @@
 "use client";
 import { SimpleCrud } from "@/components/SimpleCrud";
 import { Badge } from "@/components/ui";
+import { facilityTypeLabel } from "@/lib/constants";
 import type { Facility } from "@/lib/types";
 
 export default function SuperadminFasilitasPage() {
   return (
     <SimpleCrud<Facility>
       title="Fasilitas Kesehatan"
-      subtitle="Kelola daftar Puskesmas dan fasilitas kesehatan di Kabupaten Kutai Kartanegara (32 Puskesmas di 20 kecamatan)"
+      subtitle="Kelola Puskesmas (32 di 20 kecamatan), Rumah Sakit, klinik, apotek, tempat praktik mandiri, balai kesehatan, dan Dinas Kesehatan di Kabupaten Kutai Kartanegara"
       table="facilities"
       orderBy="name"
       searchKeys={["code", "name", "sub_district"]}
@@ -16,7 +17,7 @@ export default function SuperadminFasilitasPage() {
       columns={[
         { key: "code", header: "Kode", sortValue: (r) => r.code },
         { key: "name", header: "Nama Fasilitas", sortValue: (r) => r.name },
-        { key: "type", header: "Jenis" },
+        { key: "type", header: "Jenis", render: (r) => <Badge tone="bg-sky-50 text-sky-700 border-sky-200">{facilityTypeLabel(r.type)}</Badge> },
         { key: "sub_district", header: "Kecamatan" },
         { key: "phone", header: "Telepon", render: (r) => r.phone ?? "-" },
         { key: "is_active", header: "Status", render: (r) => (
@@ -32,6 +33,10 @@ export default function SuperadminFasilitasPage() {
           { value: "puskesmas", label: "Puskesmas" },
           { value: "rumah_sakit", label: "Rumah Sakit" },
           { value: "klinik", label: "Klinik" },
+          { value: "apotek", label: "Apotek" },
+          { value: "praktik_mandiri", label: "Tempat Praktik Mandiri" },
+          { value: "balai_kesehatan", label: "Balai Kesehatan / Platkes" },
+          { value: "dinas_kesehatan", label: "Dinas Kesehatan" },
           { value: "lainnya", label: "Lainnya" },
         ] },
         { key: "sub_district", label: "Kecamatan", type: "text" },
@@ -51,6 +56,7 @@ export default function SuperadminFasilitasPage() {
         { csv: "phone", key: "phone" },
       ]}
       importSample={{ code: "PKM-XXX", name: "Puskesmas Contoh", type: "puskesmas", sub_district: "Kecamatan", address: "Alamat", phone: "0541-xxxx" }}
+      // jenis pada CSV: puskesmas / rumah_sakit / klinik / apotek / praktik_mandiri / balai_kesehatan / dinas_kesehatan / lainnya
     />
   );
 }

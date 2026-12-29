@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserPlus, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button, Field, Input, Select, useToast } from "@/components/ui";
+import { FacilitySelect } from "@/components/FacilitySelect";
+import { ProfessionSelect } from "@/components/ProfessionSelect";
 import { getSupabase, authEmailFor, dbErrorMessage, envConfigured } from "@/lib/supabase";
-import { EMPLOYMENT_STATUS_OPTIONS } from "@/lib/constants";
+import { EMPLOYMENT_STATUS_OPTIONS, EDUCATION_OPTIONS, facilityTypeLabel } from "@/lib/constants";
 import type { Facility, Profession } from "@/lib/types";
 
 export default function RegisterPage() {
@@ -20,8 +22,9 @@ export default function RegisterPage() {
     username: "", password: "", confirm: "",
     full_name: "", nik: "", gender: "", place_of_birth: "", date_of_birth: "",
     address: "", phone: "", contact_email: "",
-    profession_id: "", facility_id: "", employment_status: "",
-    str_number: "", str_expiry_date: "",
+    profession_id: "", facility_id: "", employment_status: "", education_level: "",
+    str_number: "", str_issue_date: "", str_expiry_date: "",
+    sip_number: "", sip_issue_date: "", sip_expiry_date: "",
   });
 
   function set(k: string, v: string) { setForm((f) => ({ ...f, [k]: v })); }
@@ -37,11 +40,24 @@ export default function RegisterPage() {
     const uname = form.username.trim().toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(uname)) return "Username wajib 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.";
     if (form.password.length < 8) return "Password minimal 8 karakter.";
+    if (!(/[a-zA-Z]/.test(form.password) && /\d/.test(form.password))) return "Password minimal mengandung satu huruf dan satu angka.";
     if (form.password !== form.confirm) return "Konfirmasi password tidak cocok.";
     if (!form.full_name.trim()) return "Nama lengkap wajib diisi.";
-    if (form.nik && !/^\d{16}$/.test(form.nik)) return "NIK harus 16 digit angka.";
-    if (!form.profession_id) return "Pilih profesi.";
-    if (!form.facility_id) return "Pilih fasilitas kesehatan (Puskesmas) tempat bertugas.";
+    if (!/^\d{16}$/.test(form.nik)) return "NIK wajib 16 digit angka (sesuai KTP).";
+    if (form.date_of_birth && new Date(form.date_of_birth) > new Date()) return "Tanggal lahir tidak boleh di masa depan.";
+    if (!/^[0-9+()\-\s]{8,20}$/.test(form.phone.trim())) return "Nomor telepon wajib diisi (8-20 digit).";
+    if (form.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contact_email.trim())) return "Format email kontak tidak valid.";
+    if (!form.str_number.trim()) return "Nomor STR wajib diisi (Tenaga Medis/Tenaga Kesehatan wajib memiliki STR).";
+    if (!form.profession_id) return "Pilih profesi (profesi kesehatan yang memiliki STR/SIP).";
+    if (!form.facility_id) return "Pilih Puskesmas / fasilitas / tempat praktik Anda.";
+    if (form.str_number.trim() && form.str_expiry_date && form.str_issue_date && form.str_expiry_date < form.str_issue_date) {
+      return "Tanggal akhir STR tidak boleh sebelum tanggal terbit.";
+    }
+    if (form.sip_number.trim()) {
+      if (!form.sip_expiry_date) return "Tanggal berakhir SIP wajib diisi (SIP berlaku maksimal 5 tahun).";
+      if (form.sip_issue_date && form.sip_expiry_date < form.sip_issue_date) return "Tanggal berakhir SIP tidak boleh sebelum tanggal terbit.";
+      if (form.sip_expiry_date < new Date().toISOString().slice(0, 10)) return "SIP yang diisi sudah lewat masa berlaku. Perbarui SIP Anda atau hubungi pengelola.";
+    }
     return "";
   }
 
@@ -55,22 +71,32 @@ export default function RegisterPage() {
     try {
       const sb = getSupabase()!;
       const uname = form.username.trim().toLowerCase();
+
+      // Pemeriksaan ketersediaan username/NIK SEBELUM signUp: Supabase Auth hanya
+      // mengembalikan "Database error saving new user" saat trigger menolak data.
+      const { data: taken } = await sb.rpc("check_registration_available", { p_username: uname, p_nik: form.nik || null });
+      if (taken) { setError(String(taken)); return; }
+
       const meta = {
         username: uname,
         full_name: form.full_name.trim(),
-        role: "asesi",
-        nik: form.nik || null,
+        nik: form.nik,
         gender: form.gender || null,
         place_of_birth: form.place_of_birth || null,
         date_of_birth: form.date_of_birth || null,
         address: form.address || null,
-        phone: form.phone || null,
-        contact_email: form.contact_email || null,
+        phone: form.phone.trim() || null,
+        contact_email: form.contact_email.trim() || null,
         profession_id: form.profession_id,
         facility_id: form.facility_id,
         employment_status: form.employment_status || null,
-        str_number: form.str_number || null,
+        education_level: form.education_level || null,
+        str_number: form.str_number.trim() || null,
+        str_issue_date: form.str_issue_date || null,
         str_expiry_date: form.str_expiry_date || null,
+        sip_number: form.sip_number.trim() || null,
+        sip_issue_date: form.sip_issue_date || null,
+        sip_expiry_date: form.sip_expiry_date || null,
       };
       const { data, error: err } = await sb.auth.signUp({
         email: authEmailFor(uname),
@@ -122,7 +148,7 @@ export default function RegisterPage() {
             <UserPlus className="h-5 w-5 text-teal-700" /> Registrasi Asesi
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Buat akun untuk Tenaga Medis dan Tenaga Kesehatan di lingkungan Puskesmas Kabupaten Kutai Kartanegara.
+            Buat akun untuk Tenaga Medis dan Tenaga Kesehatan ber-STR/SIP — Puskesmas, Rumah Sakit, klinik, apotek, tempat praktik mandiri, atau balai kesehatan di Kabupaten Kutai Kartanegara.
           </p>
 
           {!envConfigured && (
@@ -137,12 +163,12 @@ export default function RegisterPage() {
               <p className="mb-3 text-sm font-bold text-[#0F2E4C]">1. Akun Login</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Username" required hint="Huruf kecil/angka, 3-30 karakter. Digunakan untuk login.">
-                  <Input value={form.username} onChange={(e) => set("username", e.target.value)} placeholder="cth: budi.santoso" autoCapitalize="none" />
+                  <Input value={form.username} onChange={(e) => set("username", e.target.value)} placeholder="cth: budi.santoso" autoCapitalize="none" autoComplete="username" />
                 </Field>
-                <Field label="Nama Lengkap" required>
-                  <Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Nama lengkap beserta gelar" />
+                <Field label="Nama Lengkap" required hint="Nama sesuai KTP/STR, beserta gelar.">
+                  <Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Nama lengkap beserta gelar" autoComplete="name" />
                 </Field>
-                <Field label="Password" required hint="Minimal 8 karakter. Tidak pernah disimpan dalam bentuk plaintext.">
+                <Field label="Password" required hint="Minimal 8 karakter, mengandung huruf dan angka.">
                   <Input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
                 </Field>
                 <Field label="Konfirmasi Password" required>
@@ -154,8 +180,8 @@ export default function RegisterPage() {
             <div className="rounded-xl border border-slate-200 p-4">
               <p className="mb-3 text-sm font-bold text-[#0F2E4C]">2. Data Pribadi</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="NIK" hint="16 digit">
-                  <Input value={form.nik} onChange={(e) => set("nik", e.target.value.replace(/\D/g, "").slice(0, 16))} inputMode="numeric" />
+                <Field label="NIK" required hint="16 digit sesuai KTP — dicek unik, tidak boleh ganda.">
+                  <Input value={form.nik} onChange={(e) => set("nik", e.target.value.replace(/\D/g, "").slice(0, 16))} inputMode="numeric" autoComplete="off" />
                 </Field>
                 <Field label="Jenis Kelamin">
                   <Select value={form.gender} onChange={(e) => set("gender", e.target.value)}>
@@ -168,55 +194,77 @@ export default function RegisterPage() {
                   <Input value={form.place_of_birth} onChange={(e) => set("place_of_birth", e.target.value)} />
                 </Field>
                 <Field label="Tanggal Lahir">
-                  <Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} />
+                  <Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} max={new Date().toISOString().slice(0, 10)} />
                 </Field>
                 <Field label="Alamat">
-                  <Input value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="Alamat domisili" />
+                  <Input value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="Alamat domisili" autoComplete="street-address" />
                 </Field>
-                <Field label="Nomor Telepon">
-                  <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" />
+                <Field label="Nomor Telepon" required hint="Aktif WhatsApp/SMS — untuk notifikasi.">
+                  <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" />
                 </Field>
                 <Field label="Email (kontak)">
-                  <Input type="email" value={form.contact_email} onChange={(e) => set("contact_email", e.target.value)} placeholder="email aktif untuk komunikasi" />
+                  <Input type="email" value={form.contact_email} onChange={(e) => set("contact_email", e.target.value)} placeholder="email aktif untuk komunikasi" autoComplete="email" />
+                </Field>
+                <Field label="Jenjang Pendidikan Terakhir">
+                  <Select value={form.education_level} onChange={(e) => set("education_level", e.target.value)}>
+                    <option value="">- Pilih -</option>
+                    {EDUCATION_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </Select>
                 </Field>
               </div>
             </div>
 
             <div className="rounded-xl border border-slate-200 p-4">
-              <p className="mb-3 text-sm font-bold text-[#0F2E4C]">3. Profesi & Fasilitas</p>
+              <p className="mb-3 text-sm font-bold text-[#0F2E4C]">3. Profesi & Fasilitas / Tempat Praktik</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Profesi" required>
-                  <Select value={form.profession_id} onChange={(e) => set("profession_id", e.target.value)}>
-                    <option value="">- Pilih Profesi -</option>
-                    {professions.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Fasilitas Kesehatan" required>
-                  <Select value={form.facility_id} onChange={(e) => set("facility_id", e.target.value)}>
-                    <option value="">- Pilih Puskesmas / Fasilitas -</option>
-                    {facilities.map((f) => (
-                      <option key={f.id} value={f.id}>{f.name}</option>
-                    ))}
-                  </Select>
-                </Field>
+                <div>
+                  <Field label="Profesi (ber-STR/SIP)" required hint="Tenaga Medis atau Tenaga Kesehatan yang memiliki izin praktik." />
+                  <ProfessionSelect value={form.profession_id} onChange={(v) => set("profession_id", v)} options={professions} required />
+                </div>
+                <div>
+                  <Field
+                    label="Puskesmas / Fasilitas / Tempat Praktik"
+                    required
+                    hint={form.facility_id
+                      ? `Jenis: ${facilityTypeLabel(facilities.find((f) => f.id === form.facility_id)?.type ?? "")}`
+                      : "32 Puskesmas Kukar, RS, klinik, apotek, praktik mandiri, balai kesehatan."}
+                  />
+                  <FacilitySelect value={form.facility_id} onChange={(v) => set("facility_id", v)} options={facilities} required />
+                </div>
                 <Field label="Status Kepegawaian">
                   <Select value={form.employment_status} onChange={(e) => set("employment_status", e.target.value)}>
                     <option value="">- Pilih -</option>
                     {EMPLOYMENT_STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </Select>
                 </Field>
-                <Field label="Nomor STR">
-                  <Input value={form.str_number} onChange={(e) => set("str_number", e.target.value)} placeholder="Nomor Surat Tanda Registrasi" />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 p-4">
+              <p className="mb-3 text-sm font-bold text-[#0F2E4C]">4. Izin Registrasi & Praktik</p>
+              <p className="mb-3 text-xs text-slate-500">
+                STR berlaku seumur hidup bagi WNI (Permenkes 13/2025); SIP berlaku paling lama 5 tahun. Diisi sesuai dokumen — Operator memverifikasi salinannya saat pengajuan.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nomor STR" required hint="Nomor Surat Tanda Registrasi dari Konsil.">
+                  <Input value={form.str_number} onChange={(e) => set("str_number", e.target.value.toUpperCase())} placeholder="cth: STR-123456789012" />
                 </Field>
-                <Field label="Tanggal Akhir STR" hint="STR WNI kini berlaku seumur hidup (Permenkes 13/2025) — isi bila tersedia pada STR lama">
-                  <Input type="date" value={form.str_expiry_date} onChange={(e) => set("str_expiry_date", e.target.value)} />
+                <Field label="Tanggal Terbit STR">
+                  <Input type="date" value={form.str_issue_date} onChange={(e) => set("str_issue_date", e.target.value)} />
+                </Field>
+                <Field label="Nomor SIP" hint="Kosongkan bila belum memiliki SIP saat mendaftar — lengkapi di Profil.">
+                  <Input value={form.sip_number} onChange={(e) => set("sip_number", e.target.value.toUpperCase())} placeholder="Nomor Surat Izin Praktik" />
+                </Field>
+                <Field label="Tanggal Berakhir SIP">
+                  <Input type="date" value={form.sip_expiry_date} onChange={(e) => set("sip_expiry_date", e.target.value)} />
+                </Field>
+                <Field label="Tanggal Terbit SIP">
+                  <Input type="date" value={form.sip_issue_date} onChange={(e) => set("sip_issue_date", e.target.value)} />
                 </Field>
               </div>
             </div>
 
-            {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-slate-500">

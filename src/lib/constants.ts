@@ -146,6 +146,30 @@ export const EDUCATION_OPTIONS = [
   "D3", "D4", "S1", "Profesi", "S2", "S3",
 ];
 
+// ---------------- Profesi & Fasilitas (formulir registrasi & profil) ----------------
+export const PROFESSION_CATEGORY_LABEL: Record<string, string> = {
+  tenaga_medis: "Tenaga Medis",
+  tenaga_kesehatan: "Tenaga Kesehatan",
+};
+
+/** Jenis fasilitas kesehatan — urutan tampil pada pilihan; label tidak menyimpan enum. */
+export const FACILITY_TYPE_LABEL: Record<string, string> = {
+  puskesmas: "Puskesmas",
+  rumah_sakit: "Rumah Sakit",
+  klinik: "Klinik",
+  apotek: "Apotek",
+  praktik_mandiri: "Tempat Praktik Mandiri",
+  balai_kesehatan: "Balai Kesehatan / Platkes",
+  dinas_kesehatan: "Dinas Kesehatan",
+  lainnya: "Lainnya",
+};
+export const FACILITY_TYPE_ORDER = [
+  "puskesmas", "rumah_sakit", "klinik", "apotek", "praktik_mandiri", "balai_kesehatan", "dinas_kesehatan", "lainnya",
+];
+export function facilityTypeLabel(type: string): string {
+  return FACILITY_TYPE_LABEL[type] ?? (type ? type.replace(/_/g, " ") : "-");
+}
+
 // ---------------- Sidebar per role ----------------
 export interface MenuItem {
   href: string;

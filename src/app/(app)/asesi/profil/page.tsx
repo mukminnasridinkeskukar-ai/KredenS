@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Save, Trash2, GraduationCap, Briefcase, IdCard, Camera } from "lucide-react";
 import { PageHeader, Card, Field, Input, Select, Button, Modal, ConfirmDialog, useToast, Spinner, Badge } from "@/components/ui";
 import { FileUpload } from "@/components/FileUpload";
+import { FacilitySelect } from "@/components/FacilitySelect";
+import { ProfessionSelect } from "@/components/ProfessionSelect";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { EMPLOYMENT_STATUS_OPTIONS, EDUCATION_OPTIONS } from "@/lib/constants";
@@ -218,18 +220,14 @@ export default function AsesiProfilPage() {
                   {EDUCATION_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </Select>
               </Field>
-              <Field label="Profesi">
-                <Select value={merged.profession_id} onChange={(e) => upd("profession_id", e.target.value)}>
-                  <option value="">- Pilih -</option>
-                  {professions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </Select>
-              </Field>
-              <Field label="Fasilitas Kesehatan">
-                <Select value={merged.facility_id} onChange={(e) => upd("facility_id", e.target.value)}>
-                  <option value="">- Pilih -</option>
-                  {facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                </Select>
-              </Field>
+              <div>
+                <Field label="Profesi" required />
+                <ProfessionSelect value={merged.profession_id} onChange={(v) => upd("profession_id", v)} options={professions} required />
+              </div>
+              <div>
+                <Field label="Puskesmas / Fasilitas / Tempat Praktik" required />
+                <FacilitySelect value={merged.facility_id} onChange={(v) => upd("facility_id", v)} options={facilities} required />
+              </div>
             </div>
             <Button className="mt-5" onClick={saveProfile} loading={saving}><Save className="h-4 w-4" /> Simpan Profil</Button>
             <p className="mt-2 text-[11px] text-slate-400">

@@ -4,6 +4,8 @@ import { ShieldCheck, FileText, Ban, RotateCcw, Trash2, KeyRound, UserPlus, Uplo
 import { PageHeader, Badge, Button, Modal, Field, Input, Select, Textarea, ConfirmDialog, useToast, Spinner, Card } from "@/components/ui";
 import { DataTable } from "@/components/DataTable";
 import { FileUpload } from "@/components/FileUpload";
+import { FacilitySelect as FacilitySelectBase, type FacilityOption } from "@/components/FacilitySelect";
+import { ProfessionSelect as ProfessionSelectBase } from "@/components/ProfessionSelect";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { ROLE_LABEL } from "@/lib/constants";
 import { parseCsv } from "@/lib/utils";
@@ -382,31 +384,21 @@ export default function SuperadminPenggunaPage() {
 }
 
 function FacilitySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [opts, setOpts] = useState<{ id: string; name: string }[]>([]);
+  const [opts, setOpts] = useState<FacilityOption[]>([]);
   useEffect(() => {
     const sb = getSupabase();
     if (!sb) return;
-    sb.from("facilities").select("id, name").eq("is_active", true).order("name").then(({ data }) => setOpts((data as { id: string; name: string }[]) ?? []));
+    sb.from("facilities").select("id, name, type, sub_district").eq("is_active", true).order("name").then(({ data }) => setOpts((data as FacilityOption[]) ?? []));
   }, []);
-  return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">- Pilih -</option>
-      {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-    </Select>
-  );
+  return <FacilitySelectBase value={value} onChange={onChange} options={opts} />;
 }
 
 function ProfessionSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [opts, setOpts] = useState<{ id: string; name: string }[]>([]);
+  const [opts, setOpts] = useState<{ id: string; name: string; category: string }[]>([]);
   useEffect(() => {
     const sb = getSupabase();
     if (!sb) return;
-    sb.from("professions").select("id, name").eq("is_active", true).order("name").then(({ data }) => setOpts((data as { id: string; name: string }[]) ?? []));
+    sb.from("professions").select("id, name, category").eq("is_active", true).order("name").then(({ data }) => setOpts((data as { id: string; name: string; category: string }[]) ?? []));
   }, []);
-  return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">- Pilih -</option>
-      {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-    </Select>
-  );
+  return <ProfessionSelectBase value={value} onChange={onChange} options={opts} />;
 }

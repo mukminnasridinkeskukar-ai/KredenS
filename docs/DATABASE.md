@@ -107,8 +107,12 @@ Pembacaan dokumen privat menggunakan **signed URL** berumur pendek (5 menit).
 
 ## 5. Seed Data Referensi
 
-- 14 profesi (tenaga medis & tenaga kesehatan).
-- 20 fasilitas awal per kecamatan (nama resmi disesuaikan via menu/import).
+- 22 profesi ber-STR/SIP (5 Tenaga Medis: Dokter, Dokter Gigi, Dokter & Dokter Gigi Spesialis, Apoteker;
+  17 Tenaga Kesehatan: Perawat, Bidan, Ahli Gizi, ATLM, ATR, TKK 4 segi, Fisioterapis, Okupasi Terapis,
+  Terapis Wicara, Refraksionis Optisi, Perekam Medis, Tenaga Teknis Kefarmasian) — migration 004a.
+- 32 Puskesmas Kabupaten Kutai Kartanegara (nama sesuai menu Puskesmas dinkes.kukarkab.go.id;
+  5 baris kecamatan masih inferensi) + pilihan non-Puskesmas: Dinas Kesehatan, klinik, apotek,
+  tempat praktik mandiri, balai kesehatan (migration 004a/004b). Unit konkret ditambah Superadmin.
 - 1 periode aktif.
 - 4 regulasi terverifikasi (UU 17/2023, PP 28/2024, Permenkes 19/2024, Permenkes 13/2025)
   dengan kutipan pasal resmi.
@@ -124,5 +128,8 @@ Pembacaan dokumen privat menggunakan **signed URL** berumur pendek (5 menit).
 - `001_init_kredens_kukar.sql` — skema + keamanan + seed (satu file lengkap, dapat di-paste
   ke SQL Editor atau `supabase db push`).
 - `002_demo_data_optional.sql` — data demo (opsional, bukan produksi).
+- `004a_register_profesi_puskesmas.sql` — profesi lengkap, 32 Puskesmas, trigger registrasi (STR+SIP), NIK unik, RPC `check_registration_available`.
+- `004b_fasilitas_non_puskesmas.sql` — nilai enum jenis fasilitas + seed non-Puskesmas (jalankan setelah 004a commit).
+- `../buat_superadmin.sql` — membuat akun Superadmin langsung via SQL Editor.
 - Setiap perubahan skema lanjutan: buat file baru bernomor berikutnya, jangan ubah file lama
   yang sudah diterapkan.

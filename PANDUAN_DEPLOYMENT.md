@@ -105,22 +105,40 @@ git push -u origin main
 ## 4. Konfigurasi Awal Aplikasi (Superadmin)
 
 1. Buat akun superadmin pertama:
-   - **Cara A (disarankan):** buat akun melalui halaman **Registrasi** dengan username pilihan Anda
-     (sejak migration 003, registrasi mandiri selalu ber-role `asesi` — aman), lalu angkat
-     role-nya di SQL Editor:
-     ```sql
-     update public.user_roles set role='superadmin' where user_id = (select id from public.profiles where username='<username-anda>');
+   - **Cara A (disarankan — langsung via SQL, tanpa registrasi web):** buka file
+     `supabase/buat_superadmin.sql`, ubah `p_username`, `p_password`, `p_full_name` pada blok
+     PENGATURAN, lalu paste seluruhnya ke **SQL Editor → Run**. Skrip membuat akun auth
+     (password bcrypt), profil, identitas email, dan role `superadmin` sekaligus; idempotent.
+     Login dengan username + password tersebut. **Segera ganti password** (menu Profil).
      ```
-   - **Cara B:** jalankan `002_demo_data_optional.sql` untuk akun `superadmin.demo`
-     (password `Kredens#2026`) — hanya untuk pengujian; segera ganti password dan buat akun resmi.
+     p_username  text := 'superadmin';
+     p_password  text := 'GantiPassword#2026';
+     p_full_name text := 'Administrator KREDENS Kukar';
+     ```
+   - **Cara B:** registrasi akun pertama di halaman **Registrasi** (role bawaan `asesi`), lalu
+     angkat role-nya di SQL Editor:
+     ```sql
+     update public.user_roles set role='superadmin', is_active = true
+     where role='asesi' and user_id = (select id from public.profiles where username='<username-anda>');
+     ```
+   - **Cara C (hanya pengujian):** jalankan `002_demo_data_optional.sql` untuk akun
+     `superadmin.demo` (password `Kredens#2026`) — jangan di produksi.
+   - Prasyarat semua cara: **Authentication → Providers → Email → "Confirm email" dinonaktifkan**.
 2. Login → menu **Pengaturan Sistem**: periksa `Jumlah Operator per Pengajuan` (bawaan 3),
    `Pejabat Penetap Kewenangan Klinis` (bawaan: Kepala Puskesmas sesuai Permenkes 13/2025).
-3. Menu **Fasilitas Kesehatan**: perbarui nama resmi 32 Puskesmas (seed awal memakai nama
-   per kecamatan) atau **Import CSV** dengan kolom `code;name;type;sub_district;address;phone`.
-4. Menu **Informasi PIC**: isi kontak resmi pengelola.
-5. Menu **Pengguna → Buat Akun**: buat akun Operator, Kepala Puskesmas, dan Asesor
+3. Database yang sudah berjalan (dibuat sebelum migration 004): jalankan berurutan
+   `supabase/migrations/004a_register_profesi_puskesmas.sql` lalu
+   `supabase/migrations/004b_fasilitas_non_puskesmas.sql` (22 profesi ber-STR/SIP, 32 Puskesmas
+   resmi Kukar, jenis fasilitas klinik/apotek/praktik mandiri/balai kesehatan/Dinkes, trigger
+   registrasi + STR/SIP). Proyek baru yang memakai `INSTALL_LENGKAP.sql` sudah memuat semuanya.
+4. Menu **Fasilitas Kesehatan**: 32 Puskesmas sudah terisi (nama sesuai situs Dinkes Kukar;
+   5 baris bertanda `[?]` kecamatannya masih inferensi — periksa). Tambahkan unit konkret
+   klinik/apotek/balai kesehatan lewat formulir atau **Import CSV**
+   (`supabase/template_fasilitas.csv`; kolom `code;name;type;sub_district;address;phone`).
+5. Menu **Informasi PIC**: isi kontak resmi pengelola.
+6. Menu **Pengguna → Buat Akun**: buat akun Operator, Kepala Puskesmas, dan Asesor
    (semua akun staff wajib dibuat di sini, bukan melalui registrasi mandiri).
-6. Menu **Regulasi**: data awal sudah berisi 4 regulasi terverifikasi; perbarui bila ada perubahan.
+7. Menu **Regulasi**: data awal sudah berisi 4 regulasi terverifikasi; perbarui bila ada perubahan.
 
 ## 5. PWA (Instalasi Aplikasi)
 
