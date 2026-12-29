@@ -78,7 +78,7 @@ function Wizard() {
   const params = useSearchParams();
   const editId = params.get("id") ?? "";
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user, profile, role } = useAuth();
   const { push } = useToast();
   const [step, setStep] = useState(0);
   const [professions, setProfessions] = useState<Profession[]>([]);
@@ -418,6 +418,13 @@ function Wizard() {
   if (blocked) {
     return <EmptyState title="Pengajuan tidak dapat diubah" message="Hanya pengajuan berstatus Draft atau Perlu Perbaikan yang dapat diperbarui melalui wizard. Pengajuan yang sedang diproses tidak boleh diubah sementara."
       action={<Link href="/asesi/pengajuan"><Button size="sm">Kembali ke Daftar Pengajuan</Button></Link>} />;
+  }
+  if (role && role !== "asesi") {
+    // Mode tinjau Superadmin: formulir pengajuan HANYA milik Asesi. Pengajuan
+    // dibuat atas nama pemohon yang login — Superadmin tetap bisa MELIHAT semua
+    // pengajuan dari panelnya sendiri (server menolak pengajuan atas nama lain).
+    return <EmptyState title="Menu Khusus Asesi" message="Formulir pengajuan kredensial diisi oleh pemohon (Asesi) atas akunnya sendiri. Untuk memeriksa atau mengelola pengajuan, gunakan menu Pengajuan Kredensial pada panel Superadmin."
+      action={<Link href="/superadmin/pengajuan"><Button size="sm">Ke Panel Superadmin</Button></Link>} />;
   }
 
   const isPerbaikan = editStatus === "perlu_perbaikan";

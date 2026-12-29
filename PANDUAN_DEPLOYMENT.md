@@ -29,6 +29,11 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
      `supabase/migrations/007_registration_hardening.sql` → **Run**
      (trigger registrasi tahan data kosong — penyebab 500 "Database error saving new user" —
      pesan duplikasi NIK/username yang jelas, dan audit log untuk tabel profiles).
+   - **WAJIB (perbaikan unggah foto/dokumen)**: jalankan
+     `supabase/migrations/011_storage_owner_fix.sql` → **Run**
+     (memperbaiki fungsi storage_owner_of — versi lama melempar error UUID pada
+     path file sehingga SEMUA upload Storage gagal deterministik. Wajib untuk
+     database yang sudah berjalan). Idempotent, tanpa menyentuh data.
    - **WAJIB (formulir terstruktur)**: jalankan
      `supabase/migrations/010_structured_application.sql` → **Run**
      (kolom formulir pengajuan terstruktur: nomor/tanggal ijazah, IPK, unit kerja,

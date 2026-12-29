@@ -1770,7 +1770,11 @@ values
 -- Struktur path: documents/{owner_uuid}/application_{appId}/{nama-file}
 create or replace function public.storage_owner_of(obj_path text)
 returns uuid language sql immutable as $$
-  select nullif(split_part(coalesce(obj_path,''),'/',2),'')::uuid;
+  select case
+    when coalesce(obj_path, '') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/|$)'
+    then split_part(obj_path, '/', 1)::uuid
+    else null
+  end;
 $$;
 
 drop policy if exists "documents read" on storage.objects;

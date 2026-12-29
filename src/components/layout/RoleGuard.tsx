@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Eye } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ROLE_LABEL, ROLE_HOME } from "@/lib/constants";
 import type { UserRole } from "@/lib/types";
@@ -14,6 +14,14 @@ import { Spinner } from "@/components/ui";
  * halamannya dengan RoleGuard — bukan DashboardShell — karena layout App Router
  * disarangkan: me-render DashboardShell di dua level menimbulkan header/sidebar
  * dan tombol notifikasi-profil-keluar GANDA serta offset lebar ganda.
+ *
+ * HIERARKI HAK AKSES:
+ *  - Role lain hanya mengakses halaman rolenya sendiri.
+ *  - SUPERADMIN memiliki kewenangan administratif penuh: dapat membuka SEMUA
+ *    halaman (termasuk halaman role lain) untuk pengawasan/pengujian — MODE
+ *    TINJAU. Role asli TIDAK diubah; keamanan data tetap dijamin RLS di
+ *    sisi server (Superadmin melihat halaman tersebut dengan data sebatas
+ *    kewenangan RLS-nya).
  */
 export function RoleGuard({ allowed, children }: { allowed: UserRole[]; children: React.ReactNode }) {
   const { ready, role } = useAuth();
@@ -26,7 +34,10 @@ export function RoleGuard({ allowed, children }: { allowed: UserRole[]; children
     );
   }
 
-  const denied = !role || !allowed.includes(role);
+  // Superadmin: kewenangan penuh (mode tinjau bila halaman bukan miliknya).
+  const isAdmin = role === "superadmin";
+  const denied = !role || (!isAdmin && !allowed.includes(role));
+
   if (denied) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-4">
@@ -48,5 +59,16 @@ export function RoleGuard({ allowed, children }: { allowed: UserRole[]; children
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {isAdmin && !allowed.includes("superadmin") && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-800 no-print">
+          <Eye className="h-4 w-4 shrink-0" />
+          Mode Tinjau Superadmin — halaman ini milik {allowed.map((r) => ROLE_LABEL[r]).join(", ")}.
+          Data tetap dibatasi hak akses server (RLS); perubahan yang memerlukan role khusus akan ditolak sistem.
+        </div>
+      )}
+      {children}
+    </>
+  );
 }

@@ -59,6 +59,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [roleError, setRoleError] = useState<AuthQueryError | null>(null);
   const inflight = useRef<Promise<ResolveResult> | null>(null);
+  // Penyegaran berkala saat tab kembali aktif — role yang berubah / dicabut
+  // terdeteksi tanpa menunggu reload (RLS tetap batas keamanan utama).
+  const lastCheck = useRef<number>(0);
 
   const loadProfile = useCallback(async (uid: string): Promise<ResolveResult> => {
     const sb = getSupabase();
@@ -156,10 +159,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (session?.user) {
         setUser(session.user);
         await loadProfile(session.user.id);
+        lastCheck.current = Date.now();
       }
     });
+
+    // Saat tab kembali aktif: segarkan profil & role maksimal 1× per 5 menit.
+    const onVisible = () => {
+      if (!mounted || document.visibilityState !== "visible") return;
+      if (Date.now() - lastCheck.current < 5 * 60 * 1000) return;
+      lastCheck.current = Date.now();
+      sb.auth.getSession().then(async ({ data: { session } }) => {
+        if (mounted && session?.user) await loadProfile(session.user.id);
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       mounted = false;
+      document.removeEventListener("visibilitychange", onVisible);
       sub.subscription.unsubscribe();
     };
   }, [loadProfile]);
