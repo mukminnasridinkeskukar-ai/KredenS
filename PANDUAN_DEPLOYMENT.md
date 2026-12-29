@@ -29,9 +29,17 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
      `supabase/migrations/007_registration_hardening.sql` → **Run**
      (trigger registrasi tahan data kosong — penyebab 500 "Database error saving new user" —
      pesan duplikasi NIK/username yang jelas, dan audit log untuk tabel profiles).
-   > Pada database yang SUDAH berjalan (produksi): jalankan 003 dan 005 tanpa mengubah
-   > data apa pun. Berisi `CREATE OR REPLACE`, `DROP/CREATE POLICY` (semantik sama),
-   > `GRANT` standar, dan `ALTER TABLE ADD COLUMN IF NOT EXISTS` saja.
+   - **WAJIB (performa)**: jalankan
+     `supabase/migrations/009_performance_optimization.sql` → **Run**
+     (index pola query aktual, policy RLS SELECT dengan initplan caching — semantik
+     keamanan identik, dan RPC agregasi dashboard `superadmin_overview()` /
+     `app_status_counts()`. TANPA ini dashboard Superadmin/Operator akan menampilkan
+     pesan gagal statistik). Idempotent — aman dijalankan ulang, tidak mengubah
+     hak akses, role, maupun data.
+   > Pada database yang SUDAH berjalan (produksi): jalankan 003, 005, dan 009 tanpa
+   > mengubah data apa pun. Berisi `CREATE OR REPLACE`, `DROP/CREATE POLICY`
+   > (semantik sama), `CREATE INDEX IF NOT EXISTS`, `GRANT` standar, dan
+   > `ALTER TABLE ADD COLUMN IF NOT EXISTS` saja.
 4. *(Opsional, hanya untuk pengujian)* Jalankan `supabase/migrations/002_demo_data_optional.sql`
    untuk akun demo semua role (password `Kredens#2026`). **Jangan di produksi.**
    (002 sudah disesuaikan: role demo ditetapkan eksplisit server-side.)

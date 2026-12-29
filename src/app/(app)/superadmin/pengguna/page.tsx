@@ -53,7 +53,7 @@ export default function SuperadminPenggunaPage() {
   const load = useCallback(async () => {
     const sb = getSupabase()!;
     const [{ data: profiles }, { data: roles }, { data: fmaps }, { data: facilities }] = await Promise.all([
-      sb.from("profiles").select("*").order("created_at", { ascending: false }).limit(1000),
+      sb.from("profiles").select("id, username, full_name, email, phone, status").order("created_at", { ascending: false }).limit(1000),
       sb.from("user_roles").select("user_id, role").eq("is_active", true),
       sb.from("facility_users").select("user_id, facility_id"),
       sb.from("facilities").select("id, name"),

@@ -16,7 +16,7 @@ export default function NotifikasiPage() {
     if (!sb) return;
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
-    const { data } = await sb.from("notifications").select("*").eq("user_id", user.id)
+    const { data } = await sb.from("notifications").select("id, title, body, link, type, is_read, read_at, created_at").eq("user_id", user.id)
       .order("created_at", { ascending: false }).limit(100);
     setItems((data as Notification[]) ?? []);
   }, []);

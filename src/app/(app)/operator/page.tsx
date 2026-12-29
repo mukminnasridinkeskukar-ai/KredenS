@@ -1,54 +1,67 @@
 "use client";
+/**
+ * Dashboard Operator — dioptimalkan:
+ * - Statistik via RPC app_status_counts() (1 request kecil, agregat di database,
+ *   hasil tetap mengikuti RLS), bukan mengunduh SEMUA pengajuan.
+ * - Daftar tampil hanya 8 baris teratas dengan select ringan (kolom yang dirender).
+ */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileText, Clock, AlertTriangle, CheckCircle2, ArrowRight } from "lucide-react";
-import { PageHeader, StatCard, Card, Badge, Button, Spinner, EmptyState } from "@/components/ui";
+import { PageHeader, StatCard, Card, Badge, Button, EmptyState, Skeleton, StatSkeletonGrid } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { fetchApplications, settingNumber } from "@/lib/queries";
+import { fetchApplications, fetchStatusCounts, settingNumber, APP_SELECT_LIGHT } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
 import { fmtDate } from "@/lib/utils";
 
 export default function OperatorDashboard() {
   const { user } = useAuth();
   const [apps, setApps] = useState<CredentialingApplication[] | null>(null);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [teamSize, setTeamSize] = useState(3);
 
   useEffect(() => {
-    if (!user || !envConfigured) { setApps([]); return; }
+    if (!user || !envConfigured) { setApps([]); setCounts({}); return; }
     const sb = getSupabase()!;
     // Pengajuan yang ditangani operator ini (RLS hanya menampilkan yang relevan)
-    fetchApplications(sb, {}).then(setApps).catch(() => setApps([]));
+    fetchApplications(sb, { select: APP_SELECT_LIGHT, limit: 8 })
+      .then(setApps)
+      .catch(() => setApps([]));
+    fetchStatusCounts(sb).then(setCounts).catch(() => setCounts({}));
     settingNumber(sb, "operator_team_size", 3).then(setTeamSize);
   }, [user]);
 
   const stats = useMemo(() => {
-    const a = apps ?? [];
+    const c = counts ?? {};
+    const sum = (...keys: string[]) => keys.reduce((a, k) => a + (c[k] ?? 0), 0);
     return {
-      total: a.length,
-      masuk: a.filter((x) => x.status === "diajukan").length,
-      verifikasi: a.filter((x) => ["menunggu_verifikasi", "dalam_pemeriksaan"].includes(x.status)).length,
-      perbaikan: a.filter((x) => x.status === "perlu_perbaikan").length,
-      penilaian: a.filter((x) => ["menunggu_penilaian", "dalam_penilaian", "menunggu_rekomendasi"].includes(x.status)).length,
-      selesai: a.filter((x) => ["disetujui", "selesai"].includes(x.status)).length,
+      total: Object.values(c).reduce((a, b) => a + b, 0),
+      masuk: c["diajukan"] ?? 0,
+      verifikasi: sum("menunggu_verifikasi", "dalam_pemeriksaan"),
+      perbaikan: c["perlu_perbaikan"] ?? 0,
+      penilaian: sum("menunggu_penilaian", "dalam_penilaian", "menunggu_rekomendasi"),
+      selesai: sum("disetujui", "selesai"),
     };
-  }, [apps]);
+  }, [counts]);
 
-  if (apps === null) return <Spinner label="Memuat dashboard operator..." />;
+  const ready = apps !== null && counts !== null;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Dashboard Operator" subtitle="Pemeriksaan administrasi, penugasan, dan pemantauan proses kredensial" />
 
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Total Ditangani" value={stats.total} icon={<FileText className="h-5 w-5" />} tone="teal" />
-        <StatCard label="Baru Masuk" value={stats.masuk} tone="navy" />
-        <StatCard label="Verifikasi" value={stats.verifikasi} tone="gold" icon={<Clock className="h-5 w-5" />} />
-        <StatCard label="Perlu Perbaikan" value={stats.perbaikan} tone="rose" icon={<AlertTriangle className="h-5 w-5" />} />
-        <StatCard label="Dalam Penilaian" value={stats.penilaian} tone="violet" />
-        <StatCard label="Disetujui/Selesai" value={stats.selesai} tone="emerald" icon={<CheckCircle2 className="h-5 w-5" />} />
-      </div>
+      {!ready ? <StatSkeletonGrid count={6} /> : (
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <StatCard label="Total Ditangani" value={stats.total} icon={<FileText className="h-5 w-5" />} tone="teal" />
+          <StatCard label="Baru Masuk" value={stats.masuk} tone="navy" />
+          <StatCard label="Verifikasi" value={stats.verifikasi} tone="gold" icon={<Clock className="h-5 w-5" />} />
+          <StatCard label="Perlu Perbaikan" value={stats.perbaikan} tone="rose" icon={<AlertTriangle className="h-5 w-5" />} />
+          <StatCard label="Dalam Penilaian" value={stats.penilaian} tone="violet" />
+          <StatCard label="Disetujui/Selesai" value={stats.selesai} tone="emerald" icon={<CheckCircle2 className="h-5 w-5" />} />
+        </div>
+      )}
 
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -59,11 +72,13 @@ export default function OperatorDashboard() {
           Ketentuan: satu Asesi ditangani tepat {teamSize} Operator (dapat diatur Superadmin). Pengajuan di bawah hanya yang berada
           dalam kewenangan Anda.
         </p>
-        {apps.length === 0 ? (
+        {apps === null ? (
+          <div className="space-y-2.5">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+        ) : apps.length === 0 ? (
           <EmptyState title="Belum ada pengajuan ditugaskan" message="Anda akan menerima notifikasi ketika ditugaskan menangani pengajuan Asesi." />
         ) : (
           <div className="space-y-2.5">
-            {apps.slice(0, 8).map((a) => (
+            {apps.map((a) => (
               <Link key={a.id} href={`/operator/pengajuan/detail?id=${a.id}`} className="block">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:border-teal-500">
                   <div className="min-w-0">

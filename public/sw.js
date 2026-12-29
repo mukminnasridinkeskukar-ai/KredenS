@@ -2,16 +2,19 @@
  * Strategi:
  *  - Precache: shell aplikasi (/, offline, manifest, logo, ikon)
  *  - Runtime cache-first: aset statis (/_next/static, icons, font)
- *  - Navigasi halaman: network-first dengan fallback offline.html
+ *  - Navigasi halaman (HTML): stale-while-revalidate — tampilan instan dari
+ *    cache, diperbarui senyap di latar. HTML hanyalah shell aplikasi (data
+ *    SELALU live dari Supabase), sehingga aman dan navigasi terasa cepat.
  *  - API/Supabase: SELALU network (data kredensial tidak pernah di-cache
  *    sebagai sumber kebenaran — integritas data prioritas)
  */
 /* PENTING: naikkan VERSION pada setiap rilis agar cache lama terhapus otomatis
  * oleh handler activate (tanpa ini pengguna menyimpan aset lama di perangkat).
  */
-const VERSION = "kredens-v1.1.0-audit";
+const VERSION = "kredens-v1.2.0-perf";
 const STATIC_CACHE = `${VERSION}-static`;
 const SHELL_CACHE = `${VERSION}-shell`;
+const NAV_CACHE = `${VERSION}-nav`;
 
 const SHELL_ASSETS = [
   "/",
@@ -53,6 +56,29 @@ function isStaticAsset(url) {
   );
 }
 
+async function navigationStaleWhileRevalidate(event, req) {
+  const cache = await caches.open(NAV_CACHE);
+  const cached = await cache.match(req, { ignoreSearch: true });
+  const revalidate = fetch(req)
+    .then((res) => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    })
+    .catch(() => null);
+
+  // Ada salinan cache: tampilkan LANGSUNG (navigasi instan), segarkan senyap.
+  if (cached) {
+    event.waitUntil(revalidate);
+    return cached;
+  }
+  // Belum ada cache: tunggu jaringan; bila gagal → offline.html
+  const res = await revalidate;
+  if (res) return res;
+  const offline = await cache.match("/offline.html", { ignoreSearch: true })
+    || await caches.open(SHELL_CACHE).then((c) => c.match("/offline.html"));
+  return offline || new Response("Koneksi internet terputus.", { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -83,22 +109,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigasi halaman: network-first dengan fallback offline
+  // Navigasi halaman: stale-while-revalidate (instan dari cache, update di latar)
   if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (url.pathname === "/" && res.ok) {
-            // Tulisan cache harus di dalam waitUntil agar tidak terpotong
-            event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.put("/", res.clone())));
-          }
-          return res;
-        })
-        .catch(async () => {
-          const cache = await caches.open(SHELL_CACHE);
-          const offline = await cache.match("/offline.html");
-          return offline || new Response("Koneksi internet terputus.", { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
-        })
-    );
+    event.respondWith(navigationStaleWhileRevalidate(event, req));
   }
 });

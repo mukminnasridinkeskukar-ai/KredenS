@@ -6,7 +6,7 @@ import { PageHeader, StatCard, Card, Badge, Button, Spinner, EmptyState } from "
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { APP_SELECT } from "@/lib/queries";
+import { APP_SELECT_LIGHT } from "@/lib/queries";
 import type { AssessorAssignment, CredentialingApplication } from "@/lib/types";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 
@@ -18,18 +18,17 @@ export default function AsesorDashboard() {
   useEffect(() => {
     if (!user || !envConfigured) { setAssignments([]); return; }
     const sb = getSupabase()!;
-    sb.from("assessor_assignments").select("*").eq("assessor_id", user.id).eq("is_active", true)
+    // Satu request: penugasan + pengajuan ter-embed (menggantikan 2 request berturut)
+    sb.from("assessor_assignments")
+      .select(`*, application:credentialing_applications(${APP_SELECT_LIGHT})`)
+      .eq("assessor_id", user.id).eq("is_active", true)
       .order("assigned_at", { ascending: false })
-      .then(async ({ data }) => {
-        const rows = (data as AssessorAssignment[]) ?? [];
+      .then(({ data }) => {
+        const rows = (data as (AssessorAssignment & { application?: CredentialingApplication })[]) ?? [];
         setAssignments(rows);
-        const ids = rows.map((r) => r.application_id);
-        if (ids.length) {
-          const { data: appData } = await sb.from("credentialing_applications").select(APP_SELECT).in("id", ids);
-          const map: Record<string, CredentialingApplication> = {};
-          for (const a of (appData as CredentialingApplication[]) ?? []) map[a.id] = a;
-          setApps(map);
-        }
+        const map: Record<string, CredentialingApplication> = {};
+        for (const r of rows) if (r.application) map[r.application_id] = r.application;
+        setApps(map);
       });
   }, [user]);
 

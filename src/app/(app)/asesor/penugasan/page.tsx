@@ -7,7 +7,7 @@ import { DataTable } from "@/components/DataTable";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { APP_SELECT } from "@/lib/queries";
+import { APP_SELECT_LIGHT } from "@/lib/queries";
 import type { AssessorAssignment, CredentialingApplication } from "@/lib/types";
 import { fmtDate } from "@/lib/utils";
 
@@ -31,19 +31,16 @@ export default function AsesorPenugasanPage() {
   useEffect(() => {
     if (!user || !envConfigured) { setRows([]); return; }
     const sb = getSupabase()!;
-    sb.from("assessor_assignments").select("*").eq("assessor_id", user.id).eq("is_active", true)
+    // Satu request: penugasan + data pengajuan ter-embed (menggantikan 2 request berturut)
+    sb.from("assessor_assignments")
+      .select(`*, application:credentialing_applications(${APP_SELECT_LIGHT})`)
+      .eq("assessor_id", user.id).eq("is_active", true)
       .order("assigned_at", { ascending: false })
-      .then(async ({ data, error }) => {
+      .then(({ data, error }) => {
         if (error) { setErrorMsg(error.message); }
-        const assigns = (data as AssessorAssignment[]) ?? [];
-        const ids = assigns.map((a) => a.application_id);
-        const map: Record<string, CredentialingApplication> = {};
-        if (ids.length) {
-          const { data: appData } = await sb.from("credentialing_applications").select(APP_SELECT).in("id", ids);
-          for (const a of (appData as CredentialingApplication[]) ?? []) map[a.id] = a;
-        }
+        const assigns = (data as (AssessorAssignment & { application?: CredentialingApplication })[]) ?? [];
         setRows(assigns.map((a) => {
-          const app = map[a.application_id];
+          const app = a.application;
           return {
             id: a.id,
             number: app?.application_number ?? "-",

@@ -5,7 +5,7 @@ import { Card, StatCard, Button, Select, Spinner, PageHeader, Badge } from "@/co
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { APP_SELECT } from "@/lib/queries";
+import { APP_SELECT_LIGHT } from "@/lib/queries";
 import type { CredentialingApplication, Facility, Profession } from "@/lib/types";
 import { downloadCsv, fmtDate } from "@/lib/utils";
 
@@ -26,11 +26,11 @@ export function ReportsView({ title, subtitle, facilityScope }: {
   const load = useCallback(async () => {
     if (!user || !envConfigured) { setApps([]); return; }
     const sb = getSupabase()!;
-    const list = await sb.from("credentialing_applications").select(APP_SELECT).order("created_at", { ascending: false }).limit(1000);
-    setApps((list.data as CredentialingApplication[]) ?? []);
+    const list = await sb.from("credentialing_applications").select(APP_SELECT_LIGHT).order("created_at", { ascending: false }).limit(1000);
+    setApps((list.data as unknown as CredentialingApplication[]) ?? []);
     const [f, p] = await Promise.all([
-      sb.from("facilities").select("*").order("name"),
-      sb.from("professions").select("*").order("name"),
+      sb.from("facilities").select("id, name").order("name"),
+      sb.from("professions").select("id, name").order("name"),
     ]);
     setFacilities((f.data as Facility[]) ?? []);
     setProfessions((p.data as Profession[]) ?? []);

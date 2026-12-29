@@ -19,9 +19,20 @@ export function getSupabase(): SupabaseClient | null {
   return client;
 }
 
+/**
+ * Domain email sintetis untuk login username → email.
+ * CATATAN VALIDASI SUPABASE: GoTrue versi baru menolak email dengan domain yang
+ * tidak valid (tanpa DNS/MX) — bila domain bawaan ditolak ("Email address ... is
+ * invalid"), ganti ke domain nyata yang Anda kuasai:
+ *   1) Set NEXT_PUBLIC_AUTH_EMAIL_DOMAIN di Cloudflare Pages (mis. kukarkab.go.id)
+ *   2) Jalankan supabase/migrations/008_ganti_domain_email.sql dengan domain SAMA
+ *   3) Deploy ulang Edge Function dengan secret AUTH_EMAIL_DOMAIN bernilai sama
+ */
+export const AUTH_EMAIL_DOMAIN = process.env.NEXT_PUBLIC_AUTH_EMAIL_DOMAIN ?? "users.kredenskukar.id";
+
 /** Email autentikasi sintetis dari username — deterministik, tidak menyimpan data. */
 export function authEmailFor(username: string): string {
-  return `${username.toLowerCase()}@users.kredenskukar.id`;
+  return `${username.toLowerCase()}@${AUTH_EMAIL_DOMAIN}`;
 }
 
 export function isDbError(err: unknown): err is { message: string; code?: string; hint?: string; details?: string } {
@@ -39,6 +50,9 @@ export function dbErrorMessage(err: unknown): string {
     }
     if (m.toLowerCase().includes("email not confirmed")) {
       return "Akun belum dikonfirmasi. Buka tautan konfirmasi yang dikirim ke email, atau hubungi PIC bila konfirmasi email dimatikan.";
+    }
+    if (/email address .* is invalid/i.test(m)) {
+      return "Registrasi ditolak: Supabase menolak domain email sintetis karena tidak lolos validasi domain. Solusi: (1) cek Authentication → Sign In/Sign Up di Dashboard dan nonaktifkan pemblokiran domain, atau (2) ganti ke domain nyata milik Anda — jalankan migration 008_ganti_domain_email.sql, set NEXT_PUBLIC_AUTH_EMAIL_DOMAIN di Cloudflare Pages, dan set secret AUTH_EMAIL_DOMAIN pada Edge Function (lihat panduan).";
     }
     if (m.includes("duplicate key")) {
       // Pembeda agar duplikasi penilaian/kewenangan tidak salah diterjemahkan

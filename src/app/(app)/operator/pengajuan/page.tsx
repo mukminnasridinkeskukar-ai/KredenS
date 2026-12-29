@@ -7,7 +7,7 @@ import { DataTable } from "@/components/DataTable";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { fetchApplications } from "@/lib/queries";
+import { fetchApplications, APP_SELECT_LIGHT } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
 import { fmtDate } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ export default function OperatorPengajuanPage() {
 
   useEffect(() => {
     if (!user || !envConfigured) { setRows([]); return; }
-    fetchApplications(getSupabase()!, {}).then((apps: CredentialingApplication[]) => {
+    fetchApplications(getSupabase()!, { select: APP_SELECT_LIGHT }).then((apps: CredentialingApplication[]) => {
       setRows(apps.map((a) => ({
         id: a.id,
         number: a.application_number,

@@ -157,12 +157,31 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
   );
 }
 
-/* ---------------- Spinner / Empty ---------------- */
+/* ---------------- Spinner / Skeleton / Empty ---------------- */
 export function Spinner({ label }: { label?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-10 text-slate-400">
       <Loader2 className="h-6 w-6 animate-spin" />
       {label && <span className="text-sm">{label}</span>}
+    </div>
+  );
+}
+
+/** Blok skeleton — halaman tetap tampak saat data dimuat (tanpa freeze). */
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse rounded-lg bg-slate-200/80", className)} aria-hidden="true" />;
+}
+
+/** Grid kart statistik berbentuk skeleton (dipakai dashboard). */
+export function StatSkeletonGrid({ count = 4 }: { count?: number }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Memuat statistik">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="rounded-xl border border-slate-200 bg-white p-4">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="mt-3 h-7 w-16" />
+        </div>
+      ))}
     </div>
   );
 }

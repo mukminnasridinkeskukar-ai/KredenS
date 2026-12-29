@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, ArrowUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,10 +30,12 @@ export function DataTable<T extends Record<string, any>>({
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<1 | -1>(1);
 
+  // deferred search: input tetap responsif; pemfilteran besar tidak memblok ketikan
+  const deferredQ = useDeferredValue(q);
   const filtered = useMemo(() => {
     let out = rows;
-    if (q && searchKeys?.length) {
-      const needle = q.toLowerCase();
+    if (deferredQ && searchKeys?.length) {
+      const needle = deferredQ.toLowerCase();
       out = out.filter((r) => searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(needle)));
     }
     if (sortKey) {

@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 
 /**
- * Splash screen: hanya logo KREDENS, durasi tepat 3 detik,
+ * Splash screen: hanya logo KREDENS, durasi 1,2 detik (performa:
+ * sebelumnya 3 detik menutupi halaman — memperlambat persepsi muat awal),
  * ditampilkan sekali per sesi saat aplikasi pertama kali dibuka.
  */
 export function SplashScreen() {
@@ -16,7 +17,7 @@ export function SplashScreen() {
     const t = setTimeout(() => {
       sessionStorage.setItem("kredens_splash_shown", "1");
       setVisible(false);
-    }, 3000);
+    }, 1200);
     return () => clearTimeout(t);
   }, []);
 

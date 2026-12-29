@@ -104,7 +104,7 @@ function Sidebar({ role, pathname, onNavigate }: { role: UserRole; pathname: str
   );
 }
 
-function NotificationBell() {
+function NotificationBell({ uid }: { uid: string }) {
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
@@ -113,16 +113,19 @@ function NotificationBell() {
 
   const load = useCallback(async () => {
     const sb = getSupabase();
-    if (!sb) return;
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) return;
-    const { data } = await sb.from("notifications").select("*").eq("user_id", user.id)
+    if (!sb || !uid) return;
+    // uid berasal dari sesi AuthProvider — tidak perlu panggilan auth.getUser()
+    // (round-trip jaringan) pada setiap polling 60 detik.
+    const { data } = await sb
+      .from("notifications")
+      .select("id, title, body, link, is_read, created_at")
+      .eq("user_id", uid)
       .order("created_at", { ascending: false }).limit(10);
     if (data) {
       setItems(data as Notification[]);
       setUnread((data as Notification[]).filter((n) => !n.is_read).length);
     }
-  }, []);
+  }, [uid]);
 
   useEffect(() => {
     load();
@@ -314,7 +317,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <NotificationBell />
+              <NotificationBell uid={user.id} />
               <Link href={role === "asesi" ? "/asesi/profil" : "/profil"}
                 className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:flex">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-[10px] font-bold text-white">

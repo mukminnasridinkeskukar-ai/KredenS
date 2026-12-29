@@ -62,8 +62,11 @@ Deno.serve(async (req) => {
     const payload = await req.json();
     const action = payload.action as string;
 
-    // Username -> email sintetis konsisten dengan skema login platform
-    const synthEmail = (username: string) => `${username.toLowerCase()}@users.kredenskukar.id`;
+    // Username -> email sintetis konsisten dengan skema login platform.
+    // Domain dapat diganti via secret AUTH_EMAIL_DOMAIN (harus SAMA dengan
+    // NEXT_PUBLIC_AUTH_EMAIL_DOMAIN di frontend + migration 008).
+    const AUTH_DOMAIN = Deno.env.get("AUTH_EMAIL_DOMAIN") ?? "users.kredenskukar.id";
+    const synthEmail = (username: string) => `${username.toLowerCase()}@${AUTH_DOMAIN}`;
 
     if (action === "create") {
       const username = String(payload.username || "").toLowerCase().trim();

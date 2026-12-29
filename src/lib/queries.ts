@@ -4,6 +4,7 @@ import type {
   CredentialingApplication, Facility, Profession, Profile, SystemSetting,
 } from "./types";
 
+/** Select penuh (detail 1 baris: operator/asesi/asesor, surat). */
 export const APP_SELECT = `
   *,
   profiles:profiles!credentialing_applications_applicant_id_fkey(id, username, full_name, nik, phone, email, profession_id, facility_id, employment_status, status),
@@ -12,17 +13,44 @@ export const APP_SELECT = `
   credentialing_periods:credentialing_periods(id, code, name)
 `;
 
+/**
+ * Select RINGAN untuk daftar/dashboard: hanya kolom yang benar-benar
+ * dirender. Menggantikan APP_SELECT (yang memakai "*" pada tabel utama)
+ * pada halaman daftar — memangkas payload JSON per baris 60-80%.
+ */
+export const APP_SELECT_LIGHT = `
+  id, application_number, type, status, applicant_id, facility_id, profession_id,
+  current_stage, submitted_at, decided_at, completed_at, created_at, updated_at, revision_request,
+  profiles:profiles!credentialing_applications_applicant_id_fkey(id, full_name, username),
+  professions:professions(id, name),
+  facilities:facilities(id, name)
+`;
+
+export interface FetchApplicationOpts {
+  status?: string[];
+  applicantId?: string;
+  ids?: string[];
+  select?: string;
+  /** Batasi jumlah baris (default tanpa batas — wajib diberikan untuk daftar besar). */
+  limit?: number;
+}
+
 export async function fetchApplications(
   sb: SupabaseClient,
-  opts: { status?: string[]; applicantId?: string; ids?: string[] } = {}
+  opts: FetchApplicationOpts = {}
 ): Promise<CredentialingApplication[]> {
-  let q = sb.from("credentialing_applications").select(APP_SELECT).order("updated_at", { ascending: false });
+  let q = sb
+    .from("credentialing_applications")
+    .select(opts.select ?? APP_SELECT)
+    .order("updated_at", { ascending: false });
   if (opts.status?.length) q = q.in("status", opts.status);
   if (opts.applicantId) q = q.eq("applicant_id", opts.applicantId);
   if (opts.ids?.length) q = q.in("id", opts.ids);
+  if (opts.limit) q = q.limit(opts.limit);
   const { data, error } = await q;
   if (error) throw error;
-  return (data as CredentialingApplication[]) ?? [];
+  // Select dinamis (penuh/ringan) — baris ringan adalah subset tipe penuh
+  return (data as unknown as CredentialingApplication[]) ?? [];
 }
 
 export async function fetchSettings(sb: SupabaseClient, keys: string[]): Promise<Record<string, unknown>> {
@@ -74,6 +102,35 @@ export async function fetchMyFacility(sb: SupabaseClient, uid: string): Promise<
     .limit(1);
   if (error) return null;
   return (data as { facility_id: string }[] | null)?.[0]?.facility_id ?? null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Agregasi dashboard (RPC SECURITY INVOKER — hasil mengikuti RLS)     */
+/* ------------------------------------------------------------------ */
+
+export interface SuperadminOverview {
+  status_counts: Record<string, number>;
+  profiles_total: number;
+  facilities_total: number;
+  facility_top: { name: string; value: number }[];
+  profession_counts: { name: string; value: number }[];
+}
+
+/** Statistik dashboard superadmin — 1 request, dihitung database-side. */
+export async function fetchSuperadminOverview(sb: SupabaseClient): Promise<SuperadminOverview> {
+  const { data, error } = await sb.rpc("superadmin_overview");
+  if (error) throw error;
+  return (data as unknown as SuperadminOverview) ?? {
+    status_counts: {}, profiles_total: 0, facilities_total: 0,
+    facility_top: [], profession_counts: [],
+  };
+}
+
+/** Distribusi jumlah pengajuan per status (mengikuti RLS pemanggil). */
+export async function fetchStatusCounts(sb: SupabaseClient): Promise<Record<string, number>> {
+  const { data, error } = await sb.rpc("app_status_counts");
+  if (error) throw error;
+  return (data as Record<string, number>) ?? {};
 }
 
 /** Status yang dihitung "sedang diproses aktif" */

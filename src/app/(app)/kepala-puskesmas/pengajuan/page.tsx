@@ -5,7 +5,7 @@ import { DataTable } from "@/components/DataTable";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { APP_SELECT, fetchMyFacility } from "@/lib/queries";
+import { APP_SELECT_LIGHT, fetchMyFacility } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
 import { fmtDate } from "@/lib/utils";
 
@@ -31,9 +31,9 @@ export default function KepalaPuskesmasPengajuanPage() {
     const sb = getSupabase()!;
     const fid = await fetchMyFacility(sb, user.id);
     if (!fid) { setNoFacility(true); setRows([]); return; }
-    const { data } = await sb.from("credentialing_applications").select(APP_SELECT)
+    const { data } = await sb.from("credentialing_applications").select(APP_SELECT_LIGHT)
       .eq("facility_id", fid).order("updated_at", { ascending: false }).limit(300);
-    const apps = (data as CredentialingApplication[]) ?? [];
+    const apps = (data as unknown as CredentialingApplication[]) ?? [];
     setRows(apps.map((a) => ({
       id: a.id,
       number: a.application_number,

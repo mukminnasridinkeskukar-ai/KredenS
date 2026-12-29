@@ -23,7 +23,7 @@ export default function SuperadminAuditPage() {
 
   const load = useCallback(async () => {
     const sb = getSupabase()!;
-    const { data } = await sb.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500);
+    const { data } = await sb.from("audit_logs").select("id, created_at, user_label, user_id, action, entity_type, entity_id, changes").order("created_at", { ascending: false }).limit(500);
     const logs = (data as AuditLog[]) ?? [];
     setRows(logs.map((l) => ({
       id: l.id,

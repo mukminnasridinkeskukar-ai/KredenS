@@ -5,7 +5,7 @@ import { PageHeader, Badge, Button, Modal, Field, Input, Select, useToast, Spinn
 import { DataTable } from "@/components/DataTable";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { APP_SELECT, settingNumber } from "@/lib/queries";
+import { APP_SELECT_LIGHT, settingNumber } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
 import { fmtDate, downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 
@@ -45,7 +45,7 @@ export default function SuperadminSuratPage() {
       sb.from("appointment_letters").select(`
         *, profiles:profiles!appointment_letters_user_id_fkey(id, full_name)
       `).order("created_at", { ascending: false }).limit(500),
-      sb.from("credentialing_applications").select(APP_SELECT).in("status", ["disetujui"]).order("updated_at", { ascending: false }),
+      sb.from("credentialing_applications").select(APP_SELECT_LIGHT).in("status", ["disetujui"]).order("updated_at", { ascending: false }),
     ]);
     const rows = (l as unknown as { id: string; letter_number: string; profiles?: { full_name: string }; application_id?: string; issued_date: string; effective_date: string; expiry_date: string; status: string; application_number?: string }[]) ?? [];
     // application numbers

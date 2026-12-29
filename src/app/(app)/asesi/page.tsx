@@ -5,11 +5,11 @@ import {
   FileText, CalendarDays, AlertTriangle, BellRing, ShieldCheck, Clock, ArrowRight,
   ClipboardList, FileSignature,
 } from "lucide-react";
-import { PageHeader, Card, StatCard, Badge, Button, Spinner, EmptyState } from "@/components/ui";
+import { PageHeader, Card, StatCard, Badge, Button, EmptyState, Skeleton, StatSkeletonGrid } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { fetchApplications, ACTIVE_STATUSES } from "@/lib/queries";
+import { fetchApplications, APP_SELECT_LIGHT, ACTIVE_STATUSES } from "@/lib/queries";
 import type { CredentialingApplication, Notification, Schedule } from "@/lib/types";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 
@@ -22,18 +22,18 @@ export default function AsesiDashboard() {
   useEffect(() => {
     if (!user || !envConfigured) return;
     const sb = getSupabase()!;
-    fetchApplications(sb, { applicantId: user.id }).then(setApps).catch(() => setApps([]));
-    sb.from("schedules").select("*").in("audience", ["publik", "asesi"]).neq("status", "dibatalkan")
+    fetchApplications(sb, { applicantId: user.id, select: APP_SELECT_LIGHT }).then(setApps).catch(() => setApps([]));
+    sb.from("schedules").select("id, title, start_time, location, description, status, audience").in("audience", ["publik", "asesi"]).neq("status", "dibatalkan")
       .order("start_time").limit(5).then(({ data }) => { if (data) setSchedules(data as Schedule[]); });
-    sb.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(5)
+    sb.from("notifications").select("id, title, body, created_at, is_read").eq("user_id", user.id).order("created_at", { ascending: false }).limit(5)
       .then(({ data }) => { if (data) setNotifs(data as Notification[]); });
   }, [user]);
 
-  if (apps === null) return <Spinner label="Memuat dashboard..." />;
+  const statsReady = apps !== null;
 
-  const active = apps.filter((a) => ACTIVE_STATUSES.includes(a.status));
-  const approved = apps.find((a) => ["disetujui", "selesai"].includes(a.status));
-  const needFix = apps.find((a) => a.status === "perlu_perbaikan");
+  const active = (apps ?? []).filter((a) => ACTIVE_STATUSES.includes(a.status));
+  const approved = (apps ?? []).find((a) => ["disetujui", "selesai"].includes(a.status));
+  const needFix = (apps ?? []).find((a) => a.status === "perlu_perbaikan");
 
   return (
     <div className="space-y-6">
@@ -47,6 +47,7 @@ export default function AsesiDashboard() {
         }
       />
 
+      {!statsReady ? <StatSkeletonGrid count={4} /> : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Status Pengajuan" value={apps[0] ? APPLICATION_STATUS_LABEL[apps[0].status] : "Belum ada"} tone="teal"
           icon={<FileText className="h-5 w-5" />} sub={apps[0]?.application_number} />
@@ -54,6 +55,7 @@ export default function AsesiDashboard() {
         <StatCard label="Perlu Perbaikan" value={needFix ? 1 : 0} tone="rose" icon={<AlertTriangle className="h-5 w-5" />} sub={needFix ? "lengkapi dokumen" : "tidak ada"} />
         <StatCard label="Kewenangan Klinis" value={approved ? "Aktif" : "-"} tone="emerald" icon={<ShieldCheck className="h-5 w-5" />} sub={approved ? `SK ${fmtDate(approved.decided_at)}` : "belum ditetapkan"} />
       </div>
+      )}
 
       {needFix && (
         <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
@@ -70,7 +72,9 @@ export default function AsesiDashboard() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
           <h3 className="mb-3 flex items-center gap-2 font-bold text-[#0F2E4C]"><ClipboardList className="h-4 w-4 text-teal-700" /> Riwayat & Tahapan Proses</h3>
-          {apps.length === 0 ? (
+          {apps === null ? (
+            <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+          ) : apps.length === 0 ? (
             <EmptyState title="Belum ada pengajuan" message="Buat pengajuan kredensial pertama Anda melalui menu Pengajuan Kredensial."
               action={<Link href="/asesi/pengajuan/baru"><Button size="sm">Buat Pengajuan</Button></Link>} />
           ) : (

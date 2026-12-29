@@ -1,0 +1,32 @@
+# KREDENS Kukar — Cache-Control Cloudflare Pages
+# File ini diproses Cloudflare Pages saat deploy statis.
+# CATATAN: aturan terakhir yang MATCH menang → aturan umum di atas,
+# aturan spesifik di bawah menimpanya.
+# API Supabase (rest/auth/storage/functions) TIDAK tersentuh — berbeda domain,
+# dan service worker mengeluarkannya dari caching. Data pribadi tidak di-cache CDN.
+
+# HTML halaman: selalu divalidasi (app shell; data tetap live dari Supabase)
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Aset build ber-hash: aman di-cache permanen (nama file berubah tiap deploy)
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Ikon & logo (berubah sangat jarang)
+/icons/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/logo.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+/logo-full.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+/manifest.webmanifest
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+
+# Service worker WAJIB selalu segar agar versi baru aktif
+/sw.js
+  Cache-Control: no-cache
+
+# offline.html — jarang berubah
+/offline.html
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400

@@ -6,7 +6,7 @@ import { PageHeader, Card, Badge, Button, Spinner, EmptyState, StatCard } from "
 import { useAuth } from "@/lib/auth";
 import { getSupabase, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { fetchApplications } from "@/lib/queries";
+import { fetchApplications, APP_SELECT_LIGHT } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
 import { fmtDate } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ export default function AsesiPengajuanPage() {
 
   useEffect(() => {
     if (!user || !envConfigured) { setApps([]); return; }
-    fetchApplications(getSupabase()!, { applicantId: user.id }).then(setApps).catch(() => setApps([]));
+    fetchApplications(getSupabase()!, { applicantId: user.id, select: APP_SELECT_LIGHT }).then(setApps).catch(() => setApps([]));
   }, [user]);
 
   if (apps === null) return <Spinner label="Memuat pengajuan..." />;

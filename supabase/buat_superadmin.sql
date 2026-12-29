@@ -37,9 +37,10 @@ declare
   p_full_name text := 'Administrator KREDENS Kukar';
   p_phone     text := null;   -- opsional
   p_email     text := null;   -- email kontak nyata (opsional, bukan untuk login)
+  p_domain    text := 'users.kredenskukar.id'; -- SAMAKAN dengan NEXT_PUBLIC_AUTH_EMAIL_DOMAIN / migration 008 bila domain sudah diganti
   -- =====================================================================
   v_id      uuid;
-  v_email   text := lower(p_username) || '@users.kredenskukar.id';
+  v_email   text := lower(p_username) || '@' || p_domain;
   v_created boolean := false;
   v_facility uuid;
 begin
