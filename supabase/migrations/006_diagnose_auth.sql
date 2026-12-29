@@ -25,15 +25,17 @@ declare
   v_bad int;
 begin
   -- ---------------------------------------------------------------- [D1] auth
-  select id, email_confirmed_at, banned_until, last_sign_in_at into v_id, v_rec
+  select id, email_confirmed_at, banned_until, last_sign_in_at into v_rec
   from auth.users where lower(email) = v_email limit 1;
-  if v_id is null then
+  if not found then
     raise notice '[D1] GAGAL: akun auth % tidak ada. Buat lewat supabase/buat_superadmin.sql.', v_email;
     return;
-  else
-    raise notice '[D1] OK: akun auth ada (id=%). email_terkonfirmasi=%, banned=%, login_terakhir=%',
-      v_id, (v_rec.email_confirmed_at is not null), (v_rec.banned_until is not null and v_rec.banned_until > now()), v_rec.last_sign_in_at;
   end if;
+  v_id := v_rec.id;
+  raise notice '[D1] OK: akun auth ada (id=%). email_terkonfirmasi=%, banned=%, login_terakhir=%',
+    v_id, (v_rec.email_confirmed_at is not null),
+    (v_rec.banned_until is not null and v_rec.banned_until > now()),
+    v_rec.last_sign_in_at;
   if v_rec.email_confirmed_at is null then
     raise notice '[D1] MASALAH: email belum terkonfirmasi — Authentication > Providers: matikan "Confirm email" atau set email_confirmed_at.';
   end if;
@@ -107,10 +109,17 @@ begin
   else
     raise notice '[D7] MASALAH (penyebab 403): grant SELECT hilang untuk authenticated → PostgREST menjawab permission denied. Jalankan migration 005 bagian [F3].';
   end if;
-  if has_function_privilege('authenticated','public.is_superadmin(uuid)','EXECUTE') then
-    raise notice '[D7] OK: fungsi is_superadmin dapat dipanggil authenticated.';
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'is_superadmin'
+  ) then
+    if has_function_privilege('authenticated','public.is_superadmin()','EXECUTE') then
+      raise notice '[D7] OK: fungsi is_superadmin dapat dipanggil authenticated.';
+    else
+      raise notice '[D7] MASALAH: revoke pada fungsi bantu RLS — jalankan migration 005 bagian [F3].';
+    end if;
   else
-    raise notice '[D7] MASALAH: revoke pada fungsi bantu RLS — jalankan migration 005 bagian [F3].';
+    raise notice '[D7] MASALAH: fungsi is_superadmin tidak ada — jalankan migration 005 (atau INSTALL_LENGKAP.sql).';
   end if;
 
   -- ------------------------------------------------- [D8] kesehatan trigger RLS
