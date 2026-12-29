@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { PageHeader, Card, Badge, Button, Modal, Field, Textarea, Select, useToast, Spinner, EmptyState } from "@/components/ui";
 import { openPrivateDocument } from "@/components/FileUpload";
+import { FormDataView } from "@/components/FormDataView";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, dbErrorMessage, envConfigured } from "@/lib/supabase";
 import {
@@ -231,9 +232,20 @@ function Detail() {
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
+          {/* Data formulir terstruktur (pengajuan baru) — identitas, pendidikan,
+              STR/SIP, kompetensi & pelatihan, pengalaman kerja, foto 4×6 cm */}
+          {app.form_data && <FormDataView data={app.form_data} />}
+
+          {/* Dokumen historis: hanya untuk pengajuan lama (sebelum kebijakan
+              formulir terstruktur). Pengajuan baru tidak menerima dokumen. */}
+          {(docs.length > 0 || !app.form_data) && (
           <Card className="p-5">
-            <h3 className="mb-1 font-bold text-[#0F2E4C]">Verifikasi Dokumen</h3>
-            <p className="mb-3 text-[11px] text-slate-400">Periksa kelengkapan berkas; tandai terverifikasi atau minta perbaikan dengan catatan.</p>
+            <h3 className="mb-1 font-bold text-[#0F2E4C]">Dokumen Historis</h3>
+            <p className="mb-3 text-[11px] text-slate-400">
+              {app.form_data
+                ? "Pengajuan lama berbasis dokumen — tampilan baca-saja."
+                : "Pengajuan lama berbasis dokumen: periksa kelengkapan berkas; tandai terverifikasi atau minta perbaikan dengan catatan."}
+            </p>
             {docs.length === 0 ? (
               <p className="text-xs text-slate-400">Belum ada dokumen diunggah.</p>
             ) : (
@@ -264,6 +276,7 @@ function Detail() {
               </div>
             )}
           </Card>
+          )}
 
           <Card className="p-5">
             <h3 className="mb-3 flex items-center gap-2 font-bold text-[#0F2E4C]"><ClipboardList className="h-4 w-4 text-teal-700" /> Hasil Penilaian Asesor</h3>
@@ -325,6 +338,11 @@ function Detail() {
               <InfoRow label="Diajukan" value={app.submitted_at ? fmtDateTime(app.submitted_at) : "-"} />
               <InfoRow label="Tahap" value={app.current_stage ?? "-"} />
             </dl>
+            {app.form_data?.pernyataan && (
+              <p className="mt-3 rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] text-emerald-800">
+                <b>Pernyataan kebenaran data:</b> disetujui pemohon saat pengiriman.
+              </p>
+            )}
             {app.revision_request && app.status === "perlu_perbaikan" && (
               <p className="mt-3 rounded-lg bg-orange-50 border border-orange-200 p-2.5 text-[11px] text-orange-800">
                 <b>Permintaan perbaikan aktif:</b> {app.revision_request}

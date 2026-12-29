@@ -80,6 +80,9 @@ export interface EducationRecord {
   start_year: number | null;
   end_year: number | null;
   certificate_url: string | null;
+  diploma_number?: string | null;
+  diploma_date?: string | null;
+  gpa?: number | null;
 }
 
 export interface EmploymentRecord {
@@ -91,6 +94,45 @@ export interface EmploymentRecord {
   start_date: string | null;
   end_date: string | null;
   sk_number: string | null;
+  facility_name?: string | null;
+  unit?: string | null;
+}
+
+/** Riwayat kompetensi & pelatihan (isian berulang formulir pengajuan). */
+export interface TrainingRecord {
+  id: string;
+  user_id: string;
+  application_id: string | null;
+  name: string;
+  training_type: string | null;
+  organizer: string | null;
+  certificate_number: string | null;
+  issue_date: string | null;
+  expiry_date: string | null;
+}
+
+/**
+ * Snapshot data formulir pengajuan terstruktur — tersimpan pada
+ * credentialing_applications.form_data agar data yang diperiksa Operator
+ * identik dengan yang dikirim pemohon (riwayat per pengajuan).
+ */
+export interface ApplicationFormData {
+  identitas: {
+    full_name: string; nik: string; place_of_birth: string; date_of_birth: string;
+    gender: string; address: string; phone: string; email: string;
+  };
+  pendidikan: Array<{
+    degree: string; institution: string; major: string; start_year: string; end_year: string;
+    diploma_number: string; diploma_date: string; gpa: string;
+  }>;
+  lisensi: {
+    str: { number: string; issue_date: string; expiry_date: string; authority: string };
+    sip: { number: string; issue_date: string; expiry_date: string; authority: string };
+  };
+  pelatihan: Array<{ name: string; training_type: string; organizer: string; certificate_number: string; issue_date: string; expiry_date: string }>;
+  pengalaman: Array<{ facility_name: string; position: string; unit: string; start_date: string; end_date: string; employment_status: string }>;
+  foto_path: string | null;
+  pernyataan: boolean;
 }
 
 export interface ProfessionalLicense {
@@ -137,6 +179,8 @@ export interface CredentialingApplication {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Snapshot formulir data terstruktur (migration 010) */
+  form_data?: ApplicationFormData | null;
   // relasi tergabung saat query
   profiles?: Profile;
   professions?: Profession;

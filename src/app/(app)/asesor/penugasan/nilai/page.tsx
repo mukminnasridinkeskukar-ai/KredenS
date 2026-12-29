@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Save, Send, Eye, FileText, AlertTriangle } from "lucide-react";
 import { PageHeader, Card, Badge, Button, Field, Textarea, Input, useToast, Spinner, EmptyState } from "@/components/ui";
 import { openPrivateDocument } from "@/components/FileUpload";
+import { FormDataView } from "@/components/FormDataView";
 import { useAuth } from "@/lib/auth";
 import { getSupabase, dbErrorMessage, envConfigured } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL, DOC_STATUS_LABEL, DOC_STATUS_TONE, RECOMMENDATION_LABEL } from "@/lib/constants";
@@ -253,11 +254,15 @@ function NilaiPage() {
         </div>
       )}
 
-      {/* Dokumen asesi */}
+      {/* Data formulir terstruktur (pengajuan baru) — landasan penilaian asesor */}
+      {app.form_data && <FormDataView data={app.form_data} />}
+
+      {/* Dokumen historis (pengajuan lama) — baca-saja */}
+      {(docs.length > 0 || !app.form_data) && (
       <Card className="p-5">
-        <h3 className="mb-3 font-bold text-[#0F2E4C]">Dokumen & Usulan Kredensial Asesi</h3>
+        <h3 className="mb-3 font-bold text-[#0F2E4C]">Dokumen Historis Asesi</h3>
         {docs.length === 0 ? (
-          <p className="text-xs text-slate-400">Tidak ada dokumen.</p>
+          <p className="text-xs text-slate-400">Tidak ada dokumen (pengajuan berbasis data terstruktur).</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {docs.map((d) => (
@@ -274,6 +279,7 @@ function NilaiPage() {
         )}
         {app.motivation && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><b>Motivasi asesi:</b> {app.motivation}</p>}
       </Card>
+      )}
 
       {/* Instrumen penilaian */}
       {instruments.map((ins) => {

@@ -29,6 +29,13 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
      `supabase/migrations/007_registration_hardening.sql` → **Run**
      (trigger registrasi tahan data kosong — penyebab 500 "Database error saving new user" —
      pesan duplikasi NIK/username yang jelas, dan audit log untuk tabel profiles).
+   - **WAJIB (formulir terstruktur)**: jalankan
+     `supabase/migrations/010_structured_application.sql` → **Run**
+     (kolom formulir pengajuan terstruktur: nomor/tanggal ijazah, IPK, unit kerja,
+     snapshot `form_data`, tabel `training_records` + RLS, dan perbaikan policy
+     update pengajuan agar pemohon dapat MENGIRIM (draft→diajukan). TANPA ini
+     formulir pengajuan baru tidak dapat menyimpan data). Idempotent — tidak
+     mengubah/menghapus data historis apa pun.
    - **WAJIB (performa)**: jalankan
      `supabase/migrations/009_performance_optimization.sql` → **Run**
      (index pola query aktual, policy RLS SELECT dengan initplan caching — semantik
