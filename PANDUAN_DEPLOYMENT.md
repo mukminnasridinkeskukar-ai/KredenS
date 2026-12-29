@@ -29,6 +29,12 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
      `supabase/migrations/007_registration_hardening.sql` → **Run**
      (trigger registrasi tahan data kosong — penyebab 500 "Database error saving new user" —
      pesan duplikasi NIK/username yang jelas, dan audit log untuk tabel profiles).
+   - **WAJIB (perbaikan Tambah Jadwal & fasilitas)**: jalankan
+     `supabase/migrations/013_schedule_trigger_fix.sql` → **Run**
+     (memperbaiki fungsi notify_schedule_change yang gagal kompilasi — penyebab
+     error 400 saat Tambah Jadwal — dan melengkapi kolom facility_users.updated_at
+     yang membuat penyimpanan penugasan fasilitas gagal. Wajib untuk database
+     yang sudah berjalan). Idempotent, tidak menyentuh data.
    - **WAJIB (penugasan 3 Asesor)**: jalankan
      `supabase/migrations/012_assesor_team.sql` → **Run**
      (konsep final 1 Asesi dinilai tepat 3 Asesor: guard maksimal 3 asesor aktif

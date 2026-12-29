@@ -164,6 +164,7 @@ create table if not exists public.facility_users (
   role_in_facility text not null default 'tenaga' check (role_in_facility in ('kepala','operator','tenaga')),
   is_primary boolean not null default true,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   unique (facility_id, user_id)
 );
 
@@ -1302,6 +1303,8 @@ create trigger trg_notify_doc after insert or update on public.applicant_documen
 
 create or replace function public.notify_schedule_change()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_owner uuid; -- pemilik pengajuan penerima notifikasi jadwal
 begin
   if TG_OP = 'INSERT' and new.application_id is not null then
     select applicant_id into v_owner from public.credentialing_applications where id = new.application_id;

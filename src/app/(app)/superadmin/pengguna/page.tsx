@@ -89,14 +89,15 @@ export default function SuperadminPenggunaPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Probe ketersediaan edge function sekali
+  // Probe ketersediaan edge function sekali (action "ping" sehat → 200)
   useEffect(() => {
     (async () => {
       const sb = getSupabase();
       if (!sb) return;
       try {
-        const { error } = await (sb.functions as unknown as Invoker).invoke(EDGE_FN, { body: { action: "ping" } });
-        setFnReady(!error || !error.message?.includes("not found"));
+        const { data } = await (sb.functions as unknown as Invoker).invoke(EDGE_FN, { body: { action: "ping" } });
+        const res = data as Record<string, unknown> | null;
+        setFnReady(!!res && res.ok === true);
       } catch {
         setFnReady(false);
       }

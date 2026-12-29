@@ -1227,6 +1227,8 @@ create trigger trg_notify_doc after insert or update on public.applicant_documen
 
 create or replace function public.notify_schedule_change()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_owner uuid; -- pemilik pengajuan penerima notifikasi jadwal
 begin
   if TG_OP = 'INSERT' and new.application_id is not null then
     select applicant_id into v_owner from public.credentialing_applications where id = new.application_id;

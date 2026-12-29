@@ -90,6 +90,12 @@ Deno.serve(async (req) => {
     const AUTH_DOMAIN = Deno.env.get("AUTH_EMAIL_DOMAIN") ?? "users.kredenskukar.id";
     const synthEmail = (username: string) => `${username.toLowerCase()}@${AUTH_DOMAIN}`;
 
+    // Probe ketersediaan (dipakai halaman Manajemen Pengguna untuk cek
+    // apakah fungsi sudah dideploy) — sehat tanpa efek samping.
+    if (action === "ping") {
+      return json({ ok: true, service: "admin-user-actions", version: 2 });
+    }
+
     if (action === "create") {
       const username = String(payload.username || "").toLowerCase().trim();
       const VALID_ROLES = ["superadmin", "operator", "kepala_puskesmas", "asesor", "asesi"];
