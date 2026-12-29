@@ -6,7 +6,7 @@ import { PageHeader, Badge, Button, Modal, Field, Select, Textarea, useToast, Sp
 import { DataTable } from "@/components/DataTable";
 import { getSupabase, dbErrorMessage } from "@/lib/supabase";
 import { APPLICATION_STATUS_LABEL, APPLICATION_STATUS_TONE, APPLICATION_TYPE_LABEL } from "@/lib/constants";
-import { APP_SELECT, fetchApplications } from "@/lib/queries";
+import { APP_SELECT_LIGHT, APP_SELECT, fetchApplications } from "@/lib/queries";
 import type { CredentialingApplication } from "@/lib/types";
 import { fmtDate, downloadCsv, exportExcel, exportFilename, printTable } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ interface Row {
   status: string;
   statusLabel: string;
   submitted: string;
+  teamCount?: number;
 }
 
 export default function SuperadminPengajuanPage() {
@@ -32,7 +33,13 @@ export default function SuperadminPengajuanPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const list = await fetchApplications(getSupabase()!, {}).catch(() => [] as CredentialingApplication[]);
+    const sb = getSupabase()!;
+    const [listRes, teamRes] = await Promise.all([
+      fetchApplications(sb, { select: APP_SELECT_LIGHT, limit: 1000 }),
+      sb.rpc("assessor_team_counts"),
+    ]);
+    const team = (teamRes.data as Record<string, number>) ?? {};
+    const list = (listRes as unknown as CredentialingApplication[]) ?? [];
     setApps(list);
     setRows(list.map((a) => ({
       id: a.id,
@@ -44,6 +51,7 @@ export default function SuperadminPengajuanPage() {
       status: a.status,
       statusLabel: APPLICATION_STATUS_LABEL[a.status],
       submitted: a.submitted_at ?? "",
+      teamCount: team[a.id] ?? 0,
     })));
   }, []);
 
@@ -119,6 +127,11 @@ export default function SuperadminPengajuanPage() {
           { key: "profession", header: "Profesi" },
           { key: "facility", header: "Fasilitas" },
           { key: "submitted", header: "Diajukan", sortValue: (r) => r.submitted, render: (r) => r.submitted ? fmtDate(r.submitted) : "-" },
+          { key: "team", header: "Tim Asesor", render: (r) => (
+            <Badge tone={(r.teamCount ?? 0) >= 3 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}>
+              {(r.teamCount ?? 0) >= 3 ? "Penugasan Lengkap" : `Belum Lengkap (${r.teamCount ?? 0}/3)`}
+            </Badge>
+          ) },
           { key: "statusLabel", header: "Status", render: (r) => <Badge tone={APPLICATION_STATUS_TONE[r.status as keyof typeof APPLICATION_STATUS_TONE] ?? "bg-slate-100 text-slate-700 border-slate-200"}>{r.statusLabel}</Badge> },
           { key: "aksi", header: "Aksi", render: (r) => (
             <div className="flex gap-1">

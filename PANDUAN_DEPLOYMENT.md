@@ -29,6 +29,12 @@ Ikuti urutan bab secara berurutan. Estimasi waktu: 30–45 menit.
      `supabase/migrations/007_registration_hardening.sql` → **Run**
      (trigger registrasi tahan data kosong — penyebab 500 "Database error saving new user" —
      pesan duplikasi NIK/username yang jelas, dan audit log untuk tabel profiles).
+   - **WAJIB (penugasan 3 Asesor)**: jalankan
+     `supabase/migrations/012_assesor_team.sql` → **Run**
+     (konsep final 1 Asesi dinilai tepat 3 Asesor: guard maksimal 3 asesor aktif
+     + wajib akun ber-role Asesor, Operator Dinkes menjadi pengelola administratif
+     yang melihat/memproses seluruh pengajuan, RPC status penugasan per pengajuan.
+     Data penugasan operator LAMA tetap tersimpan sebagai riwayat).
    - **WAJIB (perbaikan unggah foto/dokumen)**: jalankan
      `supabase/migrations/011_storage_owner_fix.sql` → **Run**
      (memperbaiki fungsi storage_owner_of — versi lama melempar error UUID pada

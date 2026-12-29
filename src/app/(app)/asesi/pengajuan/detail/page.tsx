@@ -208,33 +208,29 @@ function Detail() {
 
         <div className="space-y-5">
           <Card className="p-5">
-            <h3 className="mb-3 flex items-center gap-2 font-bold text-[#0F2E4C]"><Users className="h-4 w-4 text-teal-700" /> Operator Penangan</h3>
-            <p className="mb-3 text-[11px] text-slate-400">Satu Asesi ditangani tepat 3 Operator sesuai kebijakan (dapat diatur Superadmin).</p>
-            <div className="space-y-2">
-              {ops.length === 0 && <p className="text-xs text-slate-400">Belum ditugaskan — menunggu pemeriksaan administrasi.</p>}
-              {ops.map((o, i) => (
-                <div key={o.id} className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-2.5 text-xs">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 font-bold text-white">{i + 1}</span>
-                  <div>
-                    <p className="font-bold text-[#0F2E4C]">{o.profiles?.full_name}</p>
-                    <p className="text-slate-500">{o.role_in_team === "ketua" ? "Ketua Tim" : "Anggota"} • ditugaskan {fmtDate(o.assigned_at)}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 font-bold text-[#0F2E4C]"><Users className="h-4 w-4 text-teal-700" /> Tim Asesor Penilai</h3>
+              <Badge tone={asesor.filter((x) => x.is_active).length >= 3 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}>
+                {asesor.filter((x) => x.is_active).length >= 3 ? "Penugasan Lengkap" : "Belum Lengkap Penugasan Asesor"}
+              </Badge>
             </div>
-            {asesor.length > 0 && (
-              <>
-                <h4 className="mt-4 flex items-center gap-2 text-sm font-bold text-[#0F2E4C]"><ClipboardList className="h-4 w-4 text-teal-700" /> Asesor Penilai</h4>
-                <div className="mt-2 space-y-2">
-                  {asesor.map((a) => (
-                    <div key={a.id} className="rounded-lg bg-teal-50/60 p-2.5 text-xs">
-                      <p className="font-bold text-[#0F2E4C]">{a.profiles?.full_name}</p>
-                      <p className="text-slate-500">Batas waktu: {a.due_date ? fmtDate(a.due_date) : "-"}</p>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
+            <p className="mb-3 text-[11px] text-slate-400">Satu Asesi dinilai oleh tepat 3 Asesor — ditetapkan Operator Dinkes/Superadmin.</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {[0, 1, 2].map((slot) => {
+                const a = asesor.filter((x) => x.is_active)[slot];
+                return a ? (
+                  <div key={a.id} className="rounded-lg bg-teal-50/60 border border-teal-200 p-2.5 text-xs">
+                    <p className="font-bold text-[#0F2E4C]">{slot + 1}. {a.profiles?.full_name}</p>
+                    <p className="text-slate-500">ditugaskan {fmtDate(a.assigned_at)}</p>
+                    <p className="text-slate-400">Batas: {a.due_date ? fmtDate(a.due_date) : "-"}</p>
+                  </div>
+                ) : (
+                  <div key={slot} className="rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-2.5 text-xs text-slate-400">
+                    Slot {slot + 1} — menunggu penugasan
+                  </div>
+                );
+              })}
+            </div>
           </Card>
 
           <Card className="p-5">

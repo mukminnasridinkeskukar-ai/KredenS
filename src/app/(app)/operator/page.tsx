@@ -20,7 +20,7 @@ export default function OperatorDashboard() {
   const { user } = useAuth();
   const [apps, setApps] = useState<CredentialingApplication[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
-  const [teamSize, setTeamSize] = useState(3);
+  const [teamCounts, setTeamCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!user || !envConfigured) { setApps([]); setCounts({}); return; }
@@ -30,7 +30,8 @@ export default function OperatorDashboard() {
       .then(setApps)
       .catch(() => setApps([]));
     fetchStatusCounts(sb).then(setCounts).catch(() => setCounts({}));
-    settingNumber(sb, "operator_team_size", 3).then(setTeamSize);
+    // Status penugasan tim asesor utk baris daftar (1 request kecil)
+    sb.rpc("assessor_team_counts").then(({ data }) => setTeamCounts((data as Record<string, number>) ?? {}));
   }, [user]);
 
   const stats = useMemo(() => {
@@ -69,8 +70,8 @@ export default function OperatorDashboard() {
           <Link href="/operator/pengajuan"><Button size="sm" variant="outline">Kelola pengajuan saya <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
         </div>
         <p className="mb-3 text-[11px] text-slate-400">
-          Ketentuan: satu Asesi ditangani tepat {teamSize} Operator (dapat diatur Superadmin). Pengajuan di bawah hanya yang berada
-          dalam kewenangan Anda.
+          Konsep final: <b>1 Asesi dinilai oleh tepat 3 Asesor</b> — penugasan dikelola Operator Dinkes & Superadmin
+          melalui menu Penugasan Asesor. Anda memantau seluruh pengajuan di bawah.
         </p>
         {apps === null ? (
           <div className="space-y-2.5">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
@@ -85,6 +86,11 @@ export default function OperatorDashboard() {
                     <p className="text-sm font-bold text-[#0F2E4C]">{a.application_number} — {a.profiles?.full_name ?? "-"}</p>
                     <p className="mt-0.5 text-xs text-slate-500">
                       {APPLICATION_TYPE_LABEL[a.type]} • {a.professions?.name ?? "-"} • {a.facilities?.name ?? "-"} • {a.submitted_at ? fmtDate(a.submitted_at) : "draft"}
+                    </p>
+                    <p className="mt-1 text-[11px]">
+                      <span className={(teamCounts[a.id] ?? 0) >= 3 ? "font-semibold text-emerald-700" : "font-semibold text-amber-700"}>
+                        {(teamCounts[a.id] ?? 0) >= 3 ? "Penugasan Lengkap" : `Belum Lengkap Penugasan Asesor (${teamCounts[a.id] ?? 0}/3)`}
+                      </span>
                     </p>
                   </div>
                   <Badge tone={APPLICATION_STATUS_TONE[a.status]}>{APPLICATION_STATUS_LABEL[a.status]}</Badge>

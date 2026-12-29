@@ -243,7 +243,7 @@ export const FLOW_STEPS = [
   "Mengunggah dokumen persyaratan",
   "Validasi kelengkapan awal oleh sistem",
   "Pemeriksaan administrasi oleh Operator",
-  "Pembagian Asesi kepada 3 Operator",
+  "Penugasan 3 Asesor untuk setiap Asesi",
   "Pemeriksaan dan tindak lanjut Operator",
   "Penugasan Asesor sesuai profesi",
   "Penilaian kompetensi oleh Asesor",

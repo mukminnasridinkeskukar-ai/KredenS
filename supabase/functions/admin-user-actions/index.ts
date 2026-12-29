@@ -5,7 +5,9 @@
 // Deploy:
 //   supabase functions deploy admin-user-actions --no-verify-jwt=false
 //
-// Frontend memanggil dengan JWT pengguna (wajib role superadmin).
+// Frontend memanggil dengan JWT pengguna.
+// Kewenangan: Superadmin (seluruh role) dan Operator Dinkes (HANYA akun Asesor:
+// buat, reset password, aktifkan/nonaktifkan, hapus).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 
 const CORS_HEADERS = {
@@ -55,8 +57,28 @@ Deno.serve(async (req) => {
     const ROLE_PRIORITY = ["superadmin", "operator", "kepala_puskesmas", "asesor", "asesi"] as const;
     const roles = (callerRoles.data ?? []).map((r: { role: string }) => r.role);
     const effectiveRole = ROLE_PRIORITY.find((p) => roles.includes(p));
-    if (effectiveRole !== "superadmin") {
-      return json({ error: "Hanya superadmin yang berwenang." }, 403);
+    // Superadmin: seluruh aksi. Operator Dinkes: pengelolaan akun ASESOR saja
+    // (sesuai kebijakan penugasan — 1 Asesi dinilai 3 Asesor yang ditetapkan
+    // Operator Dinkes/Superadmin).
+    if (effectiveRole !== "superadmin" && effectiveRole !== "operator") {
+      return json({ error: "Hanya Superadmin atau Operator Dinkes yang berwenang." }, 403);
+    }
+    const isSuperadmin = effectiveRole === "superadmin";
+
+    // Untuk Operator: target harus akun Asesor murni (bukan staff lain).
+    async function assertAsesorTarget(target: string): Promise<Response | null> {
+      if (isSuperadmin) return null;
+      const { data: targetRoles } = await admin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", target)
+        .eq("is_active", true);
+      const troles = (targetRoles ?? []).map((r: { role: string }) => r.role);
+      const privileged = ["superadmin", "operator", "kepala_puskesmas"].filter((r) => troles.includes(r));
+      if (privileged.length > 0 || !troles.includes("asesor")) {
+        return json({ error: "Operator Dinkes hanya berwenang mengelola akun Asesor." }, 403);
+      }
+      return null;
     }
 
     const payload = await req.json();
@@ -72,6 +94,10 @@ Deno.serve(async (req) => {
       const username = String(payload.username || "").toLowerCase().trim();
       const VALID_ROLES = ["superadmin", "operator", "kepala_puskesmas", "asesor", "asesi"];
       const role = VALID_ROLES.includes(payload.role) ? payload.role : "asesi";
+      // Operator Dinkes hanya dapat membuat akun Asesor
+      if (!isSuperadmin && role !== "asesor") {
+        return json({ error: "Operator Dinkes hanya dapat membuat akun Asesor." }, 403);
+      }
       if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
         return json({ error: "Username harus 3-30 karakter (huruf kecil, angka, . _ -)." }, 400);
       }
@@ -129,7 +155,7 @@ Deno.serve(async (req) => {
         user_id: created.user.id,
         type: "akun",
         title: "Akun Dibuat",
-        body: `Akun Anda telah dibuat oleh Superadmin. Gunakan username "${username}" untuk login.`,
+        body: `Akun Anda telah dibuat oleh ${isSuperadmin ? "Superadmin" : "Operator Dinkes"}. Gunakan username "${username}" untuk login.`,
         link: "/login",
       });
       await admin.from("audit_logs").insert({
@@ -143,6 +169,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "reset_password" || action === "set_password") {
+      const guard = await assertAsesorTarget(payload.user_id as string);
+      if (guard) return guard;
       const target = payload.user_id as string;
       const newPassword = action === "set_password" ? String(payload.password) : generateTempPassword();
       if (newPassword.length < 8) return json({ error: "Password minimal 8 karakter." }, 400);
@@ -158,13 +186,15 @@ Deno.serve(async (req) => {
         user_id: target,
         type: "akun",
         title: "Password Direset",
-        body: "Password akun Anda telah direset oleh Superadmin. Segera ganti password melalui halaman Profil.",
+        body: `Password akun Anda telah direset oleh ${isSuperadmin ? "Superadmin" : "Operator Dinkes"}. Segera ganti password melalui halaman Profil.`,
         link: "/profil",
       });
       return json({ temp_password: newPassword });
     }
 
     if (action === "ban" || action === "unban") {
+      const guard = await assertAsesorTarget(payload.user_id as string);
+      if (guard) return guard;
       const target = payload.user_id as string;
       const { error } = await admin.auth.admin.updateUserById(target, {
         ban_duration: action === "ban" ? "876000h" : "none",
@@ -184,6 +214,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "delete") {
+      const guard = await assertAsesorTarget(payload.user_id as string);
+      if (guard) return guard;
       const target = payload.user_id as string;
       const { error } = await admin.auth.admin.deleteUser(target);
       if (error) return json({ error: error.message }, 400);

@@ -21,6 +21,7 @@ interface Row {
   status: string;
   statusLabel: string;
   submitted: string;
+  teamCount?: number;
 }
 
 export default function OperatorPengajuanPage() {
@@ -29,19 +30,28 @@ export default function OperatorPengajuanPage() {
 
   useEffect(() => {
     if (!user || !envConfigured) { setRows([]); return; }
-    fetchApplications(getSupabase()!, { select: APP_SELECT_LIGHT }).then((apps: CredentialingApplication[]) => {
-      setRows(apps.map((a) => ({
-        id: a.id,
-        number: a.application_number,
-        name: a.profiles?.full_name ?? "-",
-        type: APPLICATION_TYPE_LABEL[a.type],
-        profession: a.professions?.name ?? "-",
-        facility: a.facilities?.name ?? "-",
-        status: a.status,
-        statusLabel: APPLICATION_STATUS_LABEL[a.status],
-        submitted: a.submitted_at ?? "",
-      })));
-    }).catch(() => setRows([]));
+    const run = async () => {
+    const sb = getSupabase()!;
+    const [appsRes, teamRes] = await Promise.all([
+      fetchApplications(sb, { select: APP_SELECT_LIGHT }),
+      sb.rpc("assessor_team_counts"),
+    ]);
+    const team = (teamRes.data as Record<string, number>) ?? {};
+    const apps = (appsRes as unknown as CredentialingApplication[]) ?? [];
+    setRows(apps.map((a) => ({
+      id: a.id,
+      number: a.application_number,
+      name: a.profiles?.full_name ?? "-",
+      type: APPLICATION_TYPE_LABEL[a.type],
+      profession: a.professions?.name ?? "-",
+      facility: a.facilities?.name ?? "-",
+      status: a.status,
+      statusLabel: APPLICATION_STATUS_LABEL[a.status],
+      submitted: a.submitted_at ?? "",
+      teamCount: team[a.id] ?? 0,
+    })));
+    };
+    void run();
   }, [user]);
 
   if (rows === null) return <Spinner label="Memuat pengajuan..." />;
@@ -57,6 +67,11 @@ export default function OperatorPengajuanPage() {
           { key: "profession", header: "Profesi" },
           { key: "facility", header: "Fasilitas" },
           { key: "submitted", header: "Diajukan", sortValue: (r) => r.submitted, render: (r) => r.submitted ? fmtDate(r.submitted) : "-" },
+          { key: "team", header: "Tim Asesor", render: (r) => (
+            <Badge tone={(r.teamCount ?? 0) >= 3 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}>
+              {(r.teamCount ?? 0) >= 3 ? "Penugasan Lengkap" : `Belum Lengkap (${r.teamCount ?? 0}/3)`}
+            </Badge>
+          ) },
           { key: "statusLabel", header: "Status", render: (r) => <Badge tone={APPLICATION_STATUS_TONE[r.status as keyof typeof APPLICATION_STATUS_TONE] ?? "bg-slate-100 text-slate-700 border-slate-200"}>{r.statusLabel}</Badge> },
           { key: "aksi", header: "Aksi", render: (r) => (
             <Link href={`/operator/pengajuan/detail?id=${r.id}`}>

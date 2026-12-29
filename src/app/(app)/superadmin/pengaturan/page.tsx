@@ -8,7 +8,7 @@ import { APP_ORG } from "@/lib/constants";
 interface SettingRow { key: string; value: Record<string, unknown>; description: string | null }
 
 const SETTING_META: Record<string, { label: string; type: "number" | "select" | "text"; options?: { value: string; label: string }[]; hint?: string }> = {
-  operator_team_size: {
+  operator_team_size: { // historis (konsep lama 3 operator) — tim asesor tetap 3
     label: "Jumlah Operator per Pengajuan", type: "number",
     hint: "Bawaan 3 operator per Asesi (kebijakan dapat diubah Superadmin)",
   },
